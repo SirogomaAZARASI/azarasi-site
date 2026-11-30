@@ -564,6 +564,7 @@
   <div class="toolbar">
     <button id="cal-toggle-btn" class="active">カレンダー: ON</button>
     <button id="weather-toggle-btn" class="active">天気: ON</button>
+    <button id="wakelock-btn" class="active">スリープ防止: ON</button>
     <button id="sec-btn">秒: ON</button>
     <button id="dim-btn">輝度: 100%</button>
     <button id="color-btn">配色</button>
@@ -657,6 +658,7 @@
     const FG_COLOR_KEY = "minimal_clock_fg_color_v1";
     const ZIP_CODE_KEY = "minimal_clock_zip_code_v1";
     const WEATHER_ENABLED_KEY = "minimal_clock_weather_enabled_v1";
+    const WAKELOCK_ENABLED_KEY = "minimal_clock_wakelock_enabled_v1";
 
     const PREF_TO_ROMAJI = {
       "北海道": "Hokkaido",
@@ -733,6 +735,7 @@
     const fgColorPicker = document.getElementById("fg-color-picker");
 
     const weatherToggleBtn = document.getElementById("weather-toggle-btn");
+    const wakeLockBtn = document.getElementById("wakelock-btn");
     const weatherCardEl = document.getElementById("weather-card");
     const weatherSetupBoxEl = document.getElementById("weather-setup-box");
     const weatherSetupCloseBtn = document.getElementById("weather-setup-close-btn");
@@ -744,6 +747,8 @@
 
     let showCalendar = true;
     let showWeather = loadItem(WEATHER_ENABLED_KEY) !== "0";
+    let wakeLockEnabled = loadItem(WAKELOCK_ENABLED_KEY) !== "0";
+    let wakeLockSentinel = null;
     let showSeconds = true;
     const dimLevels = [1, 0.75, 0.5];
     let dimIndex = 0;
@@ -807,6 +812,58 @@
         }
       } catch (_) {}
     }
+
+    // スリープ防止（Screen Wake Lock API）
+    function updateWakeLockButton() {
+      if (!("wakeLock" in navigator)) {
+        wakeLockBtn.textContent = "スリープ防止: 非対応";
+        wakeLockBtn.classList.remove("active");
+        wakeLockBtn.disabled = true;
+        return;
+      }
+      wakeLockBtn.textContent = `スリープ防止: ${wakeLockEnabled ? "ON" : "OFF"}`;
+      wakeLockBtn.classList.toggle("active", wakeLockEnabled);
+    }
+
+    async function syncWakeLock() {
+      saveItem(WAKELOCK_ENABLED_KEY, wakeLockEnabled ? "1" : "0");
+      updateWakeLockButton();
+
+      if (!("wakeLock" in navigator)) return;
+
+      if (!wakeLockEnabled) {
+        if (wakeLockSentinel) {
+          try {
+            await wakeLockSentinel.release();
+          } catch (_) {}
+          wakeLockSentinel = null;
+        }
+        return;
+      }
+
+      if (document.visibilityState !== "visible") return;
+      if (wakeLockSentinel && !wakeLockSentinel.released) return;
+
+      try {
+        wakeLockSentinel = await navigator.wakeLock.request("screen");
+        wakeLockSentinel.addEventListener("release", () => {
+          wakeLockSentinel = null;
+        });
+      } catch (_) {
+        // バッテリー残量低下やユーザージェスチャー未発生時は次回操作時に再取得
+      }
+    }
+
+    wakeLockBtn.onclick = () => {
+      wakeLockEnabled = !wakeLockEnabled;
+      syncWakeLock();
+    };
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && wakeLockEnabled) {
+        syncWakeLock();
+      }
+    });
 
     function applyColors(bg, fg) {
       savedBg = bg;
@@ -881,7 +938,6 @@
         return wmoToCategory(fallbackCode);
       }
 
-      // 連続する同一カテゴリをランにまとめる
       const runs = [];
       for (const cat of dayCats) {
         const last = runs[runs.length - 1];
@@ -896,14 +952,12 @@
         return runs[0].cat;
       }
 
-      // 1日全体で最も支配的なカテゴリを求める
       const totalCounts = {};
       for (const r of runs) {
         totalCounts[r.cat] = (totalCounts[r.cat] || 0) + r.count;
       }
       const dominantCat = Object.entries(totalCounts).sort((a, b) => b[1] - a[1])[0][0];
 
-      // 短時間（3時間以内）のランは「時々」扱いにする
       const shortThreshold = 3;
       const majorBlocks = [];
 
@@ -920,9 +974,7 @@
           }
         } else {
           const prevBlock = majorBlocks[majorBlocks.length - 1];
-          if (prevBlock && prevBlock.main === r.cat) {
-            // 同じ主要天気が続いている
-          } else {
+          if (!prevBlock || prevBlock.main !== r.cat) {
             majorBlocks.push({ main: r.cat, tokidoki: [] });
           }
         }
@@ -1623,6 +1675,9 @@
 
     function resetIdle() {
       document.body.classList.remove("idle");
+      if (wakeLockEnabled && !wakeLockSentinel) {
+        syncWakeLock();
+      }
       clearTimeout(idleTimer);
       idleTimer = setTimeout(() => {
         const activeTag = document.activeElement?.tagName;
@@ -1669,6 +1724,7 @@
 
     applyColors(savedBg, savedFg);
     applyWeatherVisibility();
+    syncWakeLock();
     setInterval(updateClock, 200);
     setInterval(fetchIcalEvents, 30 * 60 * 1000);
     updateClock();
