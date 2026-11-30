@@ -1,0 +1,1685 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Minimal Clock & Calendar</title>
+  <style>
+    :root {
+      --bg: #0c0d10;
+      --fg: #f3f4f6;
+      --muted: #8b92a0;
+      --accent: #60a5fa;
+      --accent-soft: rgba(96, 165, 250, 0.16);
+      --panel: rgba(255, 255, 255, 0.06);
+      --panel-hover: rgba(255, 255, 255, 0.11);
+      --border: rgba(255, 255, 255, 0.14);
+      --chip-bg: rgba(96, 165, 250, 0.22);
+      --chip-border: rgba(96, 165, 250, 0.45);
+      --opacity: 1;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, "Hiragino Sans", sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow-x: hidden;
+      transition: background 0.25s ease, color 0.25s ease;
+    }
+
+    /* 右上の操作バー */
+    .toolbar {
+      position: fixed;
+      top: 18px;
+      right: 20px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      opacity: 1;
+      transition: opacity 0.4s ease;
+      z-index: 20;
+    }
+    body.idle .toolbar {
+      opacity: 0;
+      pointer-events: none;
+    }
+    body.idle {
+      cursor: none;
+    }
+
+    button, input {
+      font-family: inherit;
+    }
+    button {
+      background: var(--panel);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      padding: 7px 13px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      transition: 0.15s;
+    }
+    button:hover:not(:disabled) {
+      background: var(--panel-hover);
+      border-color: var(--fg);
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    button.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    /* 配色設定パネル */
+    .color-popover {
+      display: none;
+      position: fixed;
+      top: 58px;
+      right: 20px;
+      width: 276px;
+      padding: 14px;
+      border-radius: 18px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+      z-index: 30;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .color-popover.open {
+      display: flex;
+    }
+    .color-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.82rem;
+    }
+    .color-row input[type="color"] {
+      width: 44px;
+      height: 28px;
+      padding: 0;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: transparent;
+      cursor: pointer;
+    }
+    .preset-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .preset-btn {
+      padding: 4px 10px;
+      font-size: 0.74rem;
+      border-radius: 999px;
+    }
+
+    /* メインレイアウト */
+    .stage {
+      width: min(1380px, 95vw);
+      display: grid;
+      grid-template-columns: 0.92fr 1.35fr;
+      gap: clamp(20px, 3vw, 48px);
+      align-items: center;
+      padding: 64px 12px 32px;
+      opacity: var(--opacity);
+      transition: opacity 0.3s ease;
+    }
+    .stage.clock-only {
+      grid-template-columns: 1fr;
+      justify-items: center;
+    }
+    @media (max-width: 960px) {
+      .stage {
+        grid-template-columns: 1fr;
+        gap: 28px;
+      }
+    }
+
+    /* 時計＆天気エリア */
+    .clock-panel {
+      text-align: center;
+      user-select: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .date-sub {
+      color: var(--muted);
+      font-size: clamp(1rem, 1.8vw, 1.35rem);
+      font-weight: 400;
+      letter-spacing: 0.1em;
+      margin-bottom: 10px;
+    }
+    .time {
+      font-size: clamp(3.6rem, 10vw, 8.2rem);
+      font-weight: 200;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+      letter-spacing: -0.03em;
+    }
+    .seconds {
+      font-size: 0.36em;
+      color: var(--muted);
+      margin-left: 0.08em;
+      font-weight: 300;
+    }
+
+    /* 天気カード */
+    .weather-card {
+      margin-top: 24px;
+      width: min(440px, 100%);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 14px 16px;
+      text-align: left;
+      backdrop-filter: blur(8px);
+    }
+    .weather-card.hidden {
+      display: none;
+    }
+    .weather-setup-box {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .weather-setup-box.open {
+      display: flex;
+    }
+    .zip-form {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .zip-input {
+      flex: 1;
+      min-width: 0;
+      background: var(--panel);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 0.82rem;
+    }
+    .zip-btn {
+      padding: 6px 12px;
+      font-size: 0.78rem;
+      border-radius: 10px;
+      flex-shrink: 0;
+    }
+    .weather-main {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .weather-summary {
+      font-size: 1.12rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+    .weather-temp {
+      font-size: 0.86rem;
+      font-variant-numeric: tabular-nums;
+    }
+    .temp-max { color: #f87171; font-weight: 600; }
+    .temp-min { color: var(--accent); font-weight: 600; }
+    .weather-meta {
+      margin-top: 5px;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    /* カレンダー＆予定エリア */
+    .cal-panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 20px 22px;
+      backdrop-filter: blur(10px);
+    }
+    .cal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .cal-title {
+      font-size: 1.2rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+    }
+    .cal-nav {
+      display: flex;
+      gap: 6px;
+    }
+    .cal-nav button {
+      padding: 5px 12px;
+      font-size: 0.8rem;
+    }
+
+    .sync-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+      padding: 7px 12px;
+      border-radius: 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+    .sync-bar button {
+      padding: 4px 10px;
+      font-size: 0.74rem;
+    }
+    .sync-status.ok { color: var(--accent); font-weight: 500; }
+    .sync-status.err { color: #f87171; }
+
+    /* トリプルタップで開く連携設定ボックス */
+    .setup-box {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 14px;
+      padding: 12px;
+      border-radius: 14px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+    }
+    .setup-box.open {
+      display: flex;
+    }
+    .setup-label {
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+    .setup-box input {
+      width: 100%;
+      background: var(--panel);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 0.82rem;
+    }
+    .setup-btns {
+      display: flex;
+      justify-content: flex-end;
+      gap: 6px;
+    }
+    .setup-btns button {
+      border-radius: 10px;
+      padding: 6px 12px;
+      font-size: 0.78rem;
+    }
+
+    /* カレンダー全体枠 */
+    .cal-board {
+      border-top: 1px solid var(--border);
+      border-left: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    .dow-row {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+    }
+    .dow {
+      font-size: 0.75rem;
+      color: var(--muted);
+      padding: 7px 4px;
+      font-weight: 600;
+      text-align: center;
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+    }
+    .dow.sun { color: #f87171; }
+    .dow.sat { color: #60a5fa; }
+
+    /* 週ごとの行 */
+    .week-row {
+      position: relative;
+      min-height: 82px;
+      border-bottom: 1px solid var(--border);
+    }
+    @media (max-width: 640px) {
+      .week-row {
+        min-height: 68px;
+      }
+    }
+    .week-days {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      height: 100%;
+      min-height: inherit;
+    }
+    .day-cell {
+      padding: 5px 5px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      justify-content: flex-start;
+      cursor: pointer;
+      background: transparent;
+      border-right: 1px solid var(--border);
+      transition: background 0.15s ease;
+      min-width: 0;
+    }
+    .day-cell:hover {
+      background: var(--panel-hover);
+    }
+    .day-cell.other-month {
+      color: var(--muted);
+      opacity: 0.42;
+    }
+    .day-cell.selected {
+      background: var(--accent-soft);
+      box-shadow: inset 0 0 0 1.5px var(--accent);
+    }
+    .day-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 22px;
+    }
+    .day-num {
+      width: 22px;
+      height: 22px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 500;
+    }
+    .day-cell.sun:not(.other-month) .day-num { color: #f87171; }
+    .day-cell.sat:not(.other-month) .day-num { color: #60a5fa; }
+    .day-cell.today .day-num {
+      background: var(--accent);
+      color: #fff !important;
+      font-weight: 700;
+    }
+
+    /* 週内に配置する連続バー・予定チップ */
+    .week-events-layer {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      grid-auto-rows: 19px;
+      gap: 2px 0;
+      padding: 0 2px 4px;
+      margin-top: -52px;
+      pointer-events: none;
+    }
+    @media (max-width: 640px) {
+      .week-events-layer {
+        margin-top: -38px;
+      }
+    }
+    .event-span-bar {
+      margin: 0 2px;
+      padding: 1px 6px;
+      border-radius: 6px;
+      background: var(--chip-bg);
+      border: 1px solid var(--chip-border);
+      color: var(--fg);
+      font-size: 0.68rem;
+      line-height: 16px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      pointer-events: auto;
+      cursor: pointer;
+    }
+    .event-span-bar.cont-left {
+      border-top-left-radius: 0;
+      border-bottom-left-radius: 0;
+      border-left-style: dashed;
+      margin-left: 0;
+    }
+    .event-span-bar.cont-right {
+      border-top-right-radius: 0;
+      border-bottom-right-radius: 0;
+      border-right-style: dashed;
+      margin-right: 0;
+    }
+    .event-span-time {
+      color: var(--accent);
+      font-weight: 600;
+      margin-right: 3px;
+    }
+    .more-badge-btn {
+      margin: 0 3px;
+      padding: 0 5px;
+      border: none;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.66rem;
+      line-height: 16px;
+      text-align: left;
+      cursor: pointer;
+      pointer-events: auto;
+    }
+    .more-badge-btn:hover {
+      color: var(--fg);
+      background: var(--panel-hover);
+      border-color: transparent;
+    }
+
+    /* 選択日の予定リスト */
+    .events-box {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+    .events-heading {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.88rem;
+      font-weight: 500;
+      color: var(--fg);
+      margin-bottom: 10px;
+    }
+    .event-count {
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-weight: 400;
+    }
+    .event-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 210px;
+      overflow-y: auto;
+    }
+    .event-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      padding: 8px 12px;
+      border-radius: 12px;
+      font-size: 0.86rem;
+    }
+    .event-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      flex-shrink: 0;
+    }
+    .event-time {
+      color: var(--accent);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+      min-width: 44px;
+    }
+    .event-allday {
+      color: var(--muted);
+      font-size: 0.75rem;
+      font-weight: 500;
+      flex-shrink: 0;
+      min-width: 44px;
+    }
+    .event-title {
+      word-break: break-word;
+    }
+    .empty-msg {
+      color: var(--muted);
+      font-size: 0.84rem;
+      margin: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <button id="cal-toggle-btn" class="active">カレンダー: ON</button>
+    <button id="weather-toggle-btn" class="active">天気: ON</button>
+    <button id="sec-btn">秒: ON</button>
+    <button id="dim-btn">輝度: 100%</button>
+    <button id="color-btn">配色</button>
+    <button id="fs-btn">全画面</button>
+  </div>
+
+  <div id="color-popover" class="color-popover">
+    <div class="color-row">
+      <span>背景色</span>
+      <input id="bg-color-picker" type="color" value="#0c0d10" />
+    </div>
+    <div class="color-row">
+      <span>文字色</span>
+      <input id="fg-color-picker" type="color" value="#f3f4f6" />
+    </div>
+    <div class="preset-row">
+      <button type="button" class="preset-btn" data-bg="#0c0d10" data-fg="#f3f4f6">ダーク</button>
+      <button type="button" class="preset-btn" data-bg="#f5f5f7" data-fg="#111827">ライト</button>
+      <button type="button" class="preset-btn" data-bg="#102027" data-fg="#e0f2fe">ミッドナイト</button>
+      <button type="button" class="preset-btn" data-bg="#faf6ee" data-fg="#292524">ウォーム</button>
+    </div>
+  </div>
+
+  <main id="stage" class="stage">
+    <section class="clock-panel">
+      <div id="date-display" class="date-sub">----</div>
+      <div id="time-display" class="time">00:00<span class="seconds">00</span></div>
+
+      <div id="weather-card" class="weather-card">
+        <div id="weather-setup-box" class="weather-setup-box">
+          <div class="setup-label">郵便番号（7桁・トリプルタップで開閉）</div>
+          <div class="zip-form">
+            <input id="zip-input" class="zip-input" type="text" inputmode="numeric" placeholder="例: 810-0001" />
+            <button id="zip-search-btn" class="zip-btn active" type="button">保存・取得</button>
+            <button id="weather-setup-close-btn" class="zip-btn" type="button">閉じる</button>
+          </div>
+        </div>
+
+        <div class="weather-main">
+          <span id="weather-summary" class="weather-summary">天気カードで3回タップして郵便番号を設定</span>
+          <span id="weather-temp" class="weather-temp"></span>
+        </div>
+        <div id="weather-meta" class="weather-meta">1日の天気推移（例: 晴れ時々曇り・雨のち晴れ）を表示します</div>
+      </div>
+    </section>
+
+    <section id="cal-panel" class="cal-panel">
+      <div class="cal-header">
+        <div id="cal-title" class="cal-title">----年 --月</div>
+        <div class="cal-nav">
+          <button id="prev-month">‹</button>
+          <button id="today-btn">今日</button>
+          <button id="next-month">›</button>
+        </div>
+      </div>
+
+      <div class="sync-bar">
+        <span id="sync-status" class="sync-status">iCal連携: 未設定</span>
+        <button id="sync-btn" type="button" disabled>今すぐ更新</button>
+      </div>
+
+      <div id="setup-box" class="setup-box">
+        <div class="setup-label">GAS ウェブアプリURL（.../exec）</div>
+        <input id="gas-url-input" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
+        <div class="setup-label">合言葉（GASで設定した場合のみ・未設定なら空欄でOK）</div>
+        <input id="token-input" type="password" placeholder="合言葉を入力..." />
+        <div class="setup-btns">
+          <button id="setup-clear-btn" type="button">クリア</button>
+          <button id="setup-close-btn" type="button">閉じる</button>
+          <button id="setup-save-btn" type="button" class="active">保存して同期</button>
+        </div>
+      </div>
+
+      <div id="cal-board" class="cal-board"></div>
+
+      <div class="events-box">
+        <div class="events-heading">
+          <span id="selected-date-label">予定</span>
+          <span id="event-count" class="event-count">0件</span>
+        </div>
+        <ul id="event-list" class="event-list"></ul>
+        <p id="empty-msg" class="empty-msg">この日の予定はありません</p>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const GAS_URL_STORAGE_KEY = "minimal_clock_gas_url_v1";
+    const TOKEN_STORAGE_KEY = "minimal_clock_gcal_token_v1";
+    const BG_COLOR_KEY = "minimal_clock_bg_color_v1";
+    const FG_COLOR_KEY = "minimal_clock_fg_color_v1";
+    const ZIP_CODE_KEY = "minimal_clock_zip_code_v1";
+    const WEATHER_ENABLED_KEY = "minimal_clock_weather_enabled_v1";
+
+    const PREF_TO_ROMAJI = {
+      "北海道": "Hokkaido",
+      "青森県": "Aomori",
+      "岩手県": "Iwate",
+      "宮城県": "Sendai",
+      "秋田県": "Akita",
+      "山形県": "Yamagata",
+      "福島県": "Fukushima",
+      "茨城県": "Mito",
+      "栃木県": "Utsunomiya",
+      "群馬県": "Maebashi",
+      "埼玉県": "Saitama",
+      "千葉県": "Chiba",
+      "東京都": "Tokyo",
+      "神奈川県": "Yokohama",
+      "新潟県": "Niigata",
+      "富山県": "Toyama",
+      "石川県": "Kanazawa",
+      "福井県": "Fukui",
+      "山梨県": "Kofu",
+      "長野県": "Nagano",
+      "岐阜県": "Gifu",
+      "静岡県": "Shizuoka",
+      "愛知県": "Nagoya",
+      "三重県": "Tsu",
+      "滋賀県": "Otsu",
+      "京都府": "Kyoto",
+      "大阪府": "Osaka",
+      "兵庫県": "Kobe",
+      "奈良県": "Nara",
+      "和歌山県": "Wakayama",
+      "鳥取県": "Tottori",
+      "島根県": "Matsue",
+      "岡山県": "Okayama",
+      "広島県": "Hiroshima",
+      "山口県": "Yamaguchi",
+      "徳島県": "Tokushima",
+      "香川県": "Takamatsu",
+      "愛媛県": "Matsuyama",
+      "高知県": "Kochi",
+      "福岡県": "Fukuoka",
+      "佐賀県": "Saga",
+      "長崎県": "Nagasaki",
+      "熊本県": "Kumamoto",
+      "大分県": "Oita",
+      "宮崎県": "Miyazaki",
+      "鹿児島県": "Kagoshima",
+      "沖縄県": "Naha"
+    };
+
+    const dateEl = document.getElementById("date-display");
+    const timeEl = document.getElementById("time-display");
+    const stageEl = document.getElementById("stage");
+    const calPanelEl = document.getElementById("cal-panel");
+    const calTitleEl = document.getElementById("cal-title");
+    const calBoardEl = document.getElementById("cal-board");
+    const selectedDateLabelEl = document.getElementById("selected-date-label");
+    const eventCountEl = document.getElementById("event-count");
+    const eventListEl = document.getElementById("event-list");
+    const emptyMsgEl = document.getElementById("empty-msg");
+    const syncStatusEl = document.getElementById("sync-status");
+    const syncBtn = document.getElementById("sync-btn");
+    const setupBoxEl = document.getElementById("setup-box");
+    const gasUrlInputEl = document.getElementById("gas-url-input");
+    const tokenInputEl = document.getElementById("token-input");
+    const setupSaveBtn = document.getElementById("setup-save-btn");
+    const setupCloseBtn = document.getElementById("setup-close-btn");
+    const setupClearBtn = document.getElementById("setup-clear-btn");
+
+    const colorBtn = document.getElementById("color-btn");
+    const colorPopoverEl = document.getElementById("color-popover");
+    const bgColorPicker = document.getElementById("bg-color-picker");
+    const fgColorPicker = document.getElementById("fg-color-picker");
+
+    const weatherToggleBtn = document.getElementById("weather-toggle-btn");
+    const weatherCardEl = document.getElementById("weather-card");
+    const weatherSetupBoxEl = document.getElementById("weather-setup-box");
+    const weatherSetupCloseBtn = document.getElementById("weather-setup-close-btn");
+    const zipInputEl = document.getElementById("zip-input");
+    const zipSearchBtn = document.getElementById("zip-search-btn");
+    const weatherSummaryEl = document.getElementById("weather-summary");
+    const weatherTempEl = document.getElementById("weather-temp");
+    const weatherMetaEl = document.getElementById("weather-meta");
+
+    let showCalendar = true;
+    let showWeather = loadItem(WEATHER_ENABLED_KEY) !== "0";
+    let showSeconds = true;
+    const dimLevels = [1, 0.75, 0.5];
+    let dimIndex = 0;
+    let idleTimer = null;
+
+    const nowInit = new Date();
+    let viewYear = nowInit.getFullYear();
+    let viewMonth = nowInit.getMonth();
+    let selectedKey = formatKey(nowInit);
+
+    let rawEvents = [];
+    let icalEventsByDate = {};
+    let isLoadingIcal = false;
+
+    let savedGasUrl = loadItem(GAS_URL_STORAGE_KEY);
+    let savedToken = loadItem(TOKEN_STORAGE_KEY);
+    let savedBg = loadItem(BG_COLOR_KEY) || "#0c0d10";
+    let savedFg = loadItem(FG_COLOR_KEY) || "#f3f4f6";
+    let savedZip = loadItem(ZIP_CODE_KEY) || "";
+
+    gasUrlInputEl.value = savedGasUrl;
+    tokenInputEl.value = savedToken;
+    zipInputEl.value = savedZip;
+
+    let weatherDataByDate = {};
+    let weatherLocationLabel = "";
+
+    let calTapCount = 0;
+    let calTapTimer = null;
+
+    let weatherTapCount = 0;
+    let weatherTapTimer = null;
+
+    function pad(n) {
+      return String(n).padStart(2, "0");
+    }
+
+    function formatKey(d) {
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    }
+
+    function parseDateKey(key) {
+      const [y, m, d] = key.split("-").map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function loadItem(key) {
+      try {
+        return localStorage.getItem(key) || "";
+      } catch (_) {
+        return "";
+      }
+    }
+
+    function saveItem(key, val) {
+      try {
+        if (val) {
+          localStorage.setItem(key, val);
+        } else {
+          localStorage.removeItem(key);
+        }
+      } catch (_) {}
+    }
+
+    function applyColors(bg, fg) {
+      savedBg = bg;
+      savedFg = fg;
+      document.documentElement.style.setProperty("--bg", bg);
+      document.documentElement.style.setProperty("--fg", fg);
+      bgColorPicker.value = bg;
+      fgColorPicker.value = fg;
+      saveItem(BG_COLOR_KEY, bg);
+      saveItem(FG_COLOR_KEY, fg);
+    }
+
+    function applyWeatherVisibility() {
+      weatherCardEl.classList.toggle("hidden", !showWeather);
+      weatherToggleBtn.textContent = `天気: ${showWeather ? "ON" : "OFF"}`;
+      weatherToggleBtn.classList.toggle("active", showWeather);
+      if (!showWeather) {
+        weatherSetupBoxEl.classList.remove("open");
+      }
+      saveItem(WEATHER_ENABLED_KEY, showWeather ? "1" : "0");
+    }
+
+    weatherToggleBtn.onclick = () => {
+      showWeather = !showWeather;
+      applyWeatherVisibility();
+      if (showWeather && savedZip && Object.keys(weatherDataByDate).length === 0) {
+        fetchWeatherByZip(savedZip);
+      }
+    };
+
+    colorBtn.onclick = (e) => {
+      e.stopPropagation();
+      colorPopoverEl.classList.toggle("open");
+    };
+
+    bgColorPicker.oninput = () => applyColors(bgColorPicker.value, fgColorPicker.value);
+    fgColorPicker.oninput = () => applyColors(bgColorPicker.value, fgColorPicker.value);
+
+    document.querySelectorAll(".preset-btn").forEach((btn) => {
+      btn.onclick = () => {
+        applyColors(btn.dataset.bg, btn.dataset.fg);
+      };
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest("#color-popover, #color-btn")) {
+        colorPopoverEl.classList.remove("open");
+      }
+    });
+
+    // WMOコード -> 晴れ / 曇り / 雨 / 雪 / 雷
+    function wmoToCategory(code) {
+      const c = Number(code);
+      if (c === 0 || c === 1 || c === 2) return "晴れ";
+      if (c === 3 || c === 45 || c === 48) return "曇り";
+      if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) return "雨";
+      if ((c >= 71 && c <= 77) || c === 85 || c === 86) return "雪";
+      if (c >= 95) return "雷";
+      return "曇り";
+    }
+
+    // 1時間ごとのカテゴリ推移から「時々」「のち」を含む自然文を生成
+    function buildDayProgressionText(hourlyTimes, hourlyCodes, targetDateKey, fallbackCode) {
+      const dayCats = [];
+      for (let i = 0; i < hourlyTimes.length; i++) {
+        const t = String(hourlyTimes[i] || "");
+        if (!t.startsWith(targetDateKey)) continue;
+        dayCats.push(wmoToCategory(hourlyCodes[i]));
+      }
+
+      if (dayCats.length === 0) {
+        return wmoToCategory(fallbackCode);
+      }
+
+      // 連続する同一カテゴリをランにまとめる
+      const runs = [];
+      for (const cat of dayCats) {
+        const last = runs[runs.length - 1];
+        if (last && last.cat === cat) {
+          last.count += 1;
+        } else {
+          runs.push({ cat, count: 1 });
+        }
+      }
+
+      if (runs.length === 1) {
+        return runs[0].cat;
+      }
+
+      // 1日全体で最も支配的なカテゴリを求める
+      const totalCounts = {};
+      for (const r of runs) {
+        totalCounts[r.cat] = (totalCounts[r.cat] || 0) + r.count;
+      }
+      const dominantCat = Object.entries(totalCounts).sort((a, b) => b[1] - a[1])[0][0];
+
+      // 短時間（3時間以内）のランは「時々」扱いにする
+      const shortThreshold = 3;
+      const majorBlocks = [];
+
+      for (const r of runs) {
+        const isShort = r.count <= shortThreshold && r.cat !== dominantCat;
+        if (isShort) {
+          if (majorBlocks.length === 0) {
+            majorBlocks.push({ main: dominantCat, tokidoki: [r.cat] });
+          } else {
+            const prevBlock = majorBlocks[majorBlocks.length - 1];
+            if (!prevBlock.tokidoki.includes(r.cat)) {
+              prevBlock.tokidoki.push(r.cat);
+            }
+          }
+        } else {
+          const prevBlock = majorBlocks[majorBlocks.length - 1];
+          if (prevBlock && prevBlock.main === r.cat) {
+            // 同じ主要天気が続いている
+          } else {
+            majorBlocks.push({ main: r.cat, tokidoki: [] });
+          }
+        }
+      }
+
+      if (majorBlocks.length === 0) {
+        return dominantCat;
+      }
+
+      const formatBlock = (blk) => {
+        if (blk.tokidoki.length === 0) return blk.main;
+        return `${blk.main}時々${blk.tokidoki.join("・")}`;
+      };
+
+      return majorBlocks.map(formatBlock).join("のち");
+    }
+
+    function cityToRomajiQuery(addr) {
+      const pref = addr.address1 || "";
+      const city = addr.address2 || "";
+      const romajiBase = PREF_TO_ROMAJI[pref] || "";
+
+      const cleanCity = city
+        .replace(/(市|区|町|村)$/, "")
+        .replace(/([カキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン])ゃ/g, "$1ya")
+        .replace(/([カキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン])ゅ/g, "$1yu")
+        .replace(/([カキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン])ょ/g, "$1yo");
+
+      const kanaMap = {
+        "あ": "a", "い": "i", "う": "u", "え": "e", "お": "o",
+        "か": "ka", "き": "ki", "く": "ku", "け": "ke", "こ": "ko",
+        "が": "ga", "ぎ": "gi", "ぐ": "gu", "げ": "ge", "ご": "go",
+        "さ": "sa", "し": "shi", "す": "su", "せ": "se", "そ": "so",
+        "ざ": "za", "じ": "ji", "ず": "zu", "ぜ": "ze", "ぞ": "zo",
+        "た": "ta", "ち": "chi", "つ": "tsu", "て": "te", "と": "to",
+        "だ": "da", "ぢ": "ji", "づ": "zu", "で": "de", "ど": "do",
+        "な": "na", "に": "ni", "ぬ": "nu", "ね": "ne", "の": "no",
+        "は": "ha", "ひ": "hi", "ふ": "fu", "へ": "he", "ほ": "ho",
+        "ば": "ba", "び": "bi", "ぶ": "bu", "べ": "be", "ぼ": "bo",
+        "ぱ": "pa", "ぴ": "pi", "ぷ": "pu", "ぺ": "pe", "ぽ": "po",
+        "ま": "ma", "み": "mi", "む": "mu", "め": "me", "も": "mo",
+        "や": "ya", "ゆ": "yu", "よ": "yo",
+        "ら": "ra", "り": "ri", "る": "ru", "れ": "re", "ろ": "ro",
+        "わ": "wa", "を": "o", "ん": "n",
+        "ー": ""
+      };
+
+      let romaCity = "";
+      for (let i = 0; i < cleanCity.length; i++) {
+        const ch = cleanCity[i];
+        if (ch === "っ" && i + 1 < cleanCity.length) {
+          const nextRoma = kanaMap[cleanCity[i + 1]] || "";
+          if (nextRoma) romaCity += nextRoma[0];
+          continue;
+        }
+        romaCity += kanaMap[ch] || ch;
+      }
+
+      return {
+        cityQuery: romaCity ? romaCity : romajiBase,
+        prefQuery: romajiBase
+      };
+    }
+
+    async function fetchWeatherByZip(rawZip) {
+      const cleaned = String(rawZip || "").replace(/[^0-9]/g, "");
+      if (cleaned.length !== 7) {
+        weatherSummaryEl.textContent = "7桁の郵便番号を入力してください";
+        weatherTempEl.textContent = "";
+        weatherMetaEl.textContent = "例: 810-0001 または 8100001";
+        return;
+      }
+
+      weatherSummaryEl.textContent = "天気を取得中...";
+      weatherTempEl.textContent = "";
+      weatherMetaEl.textContent = `郵便番号 ${cleaned.slice(0, 3)}-${cleaned.slice(3)}`;
+
+      try {
+        const zipRes = await fetch(`https://zipcloud.ibsnet.co.jp/api/search?zipcode=${cleaned}`);
+        const zipJson = await zipRes.json();
+        if (!zipJson.results || zipJson.results.length === 0) {
+          weatherSummaryEl.textContent = "該当する住所が見つかりません";
+          weatherMetaEl.textContent = "";
+          return;
+        }
+
+        const addr = zipJson.results[0];
+        weatherLocationLabel = `${addr.address1}${addr.address2}`;
+        const { cityQuery, prefQuery } = cityToRomajiQuery(addr);
+
+        const candidates = [cityQuery, prefQuery].filter(Boolean);
+        let loc = null;
+
+        for (const q of candidates) {
+          const geoRes = await fetch(
+            `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=5&language=en`
+          );
+          const geoJson = await geoRes.json();
+          if (geoJson.results && geoJson.results.length > 0) {
+            const jpMatch = geoJson.results.find((item) => item.country_code === "JP");
+            loc = jpMatch || geoJson.results[0];
+            break;
+          }
+        }
+
+        if (!loc) {
+          weatherSummaryEl.textContent = "位置情報を特定できませんでした";
+          weatherMetaEl.textContent = weatherLocationLabel;
+          return;
+        }
+
+        const forecastUrl =
+          `https://api.open-meteo.com/v1/forecast?latitude=${loc.latitude}&longitude=${loc.longitude}` +
+          `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&hourly=weather_code&timezone=Asia%2FTokyo&forecast_days=14`;
+
+        const wRes = await fetch(forecastUrl);
+        const wJson = await wRes.json();
+        if (!wJson.daily || !Array.isArray(wJson.daily.time)) {
+          throw new Error("Forecast unavailable");
+        }
+
+        const map = {};
+        const dTimes = wJson.daily.time;
+        const dCodes = wJson.daily.weather_code || [];
+        const dMax = wJson.daily.temperature_2m_max || [];
+        const dMin = wJson.daily.temperature_2m_min || [];
+        const dPop = wJson.daily.precipitation_probability_max || [];
+        const hTimes = (wJson.hourly && wJson.hourly.time) || [];
+        const hCodes = (wJson.hourly && wJson.hourly.weather_code) || [];
+
+        for (let i = 0; i < dTimes.length; i++) {
+          const dk = dTimes[i];
+          map[dk] = {
+            summary: buildDayProgressionText(hTimes, hCodes, dk, dCodes[i]),
+            maxTemp: dMax[i] != null ? Math.round(dMax[i]) : null,
+            minTemp: dMin[i] != null ? Math.round(dMin[i]) : null,
+            popMax: dPop[i] != null ? Math.round(dPop[i]) : null
+          };
+        }
+
+        weatherDataByDate = map;
+        savedZip = cleaned;
+        zipInputEl.value = cleaned;
+        saveItem(ZIP_CODE_KEY, cleaned);
+        renderWeatherForSelectedDate();
+      } catch (err) {
+        console.error(err);
+        weatherSummaryEl.textContent = "天気の取得に失敗しました";
+        weatherMetaEl.textContent = "通信環境や郵便番号をご確認ください";
+      }
+    }
+
+    function renderWeatherForSelectedDate() {
+      if (!showWeather) return;
+      const info = weatherDataByDate[selectedKey];
+      if (!info) {
+        if (savedZip) {
+          weatherSummaryEl.textContent = "選択日の予報データなし";
+          weatherTempEl.textContent = "";
+          weatherMetaEl.textContent = weatherLocationLabel ? `${weatherLocationLabel}（予報は最大2週間先まで）` : "";
+        }
+        return;
+      }
+
+      weatherSummaryEl.textContent = info.summary;
+      const parts = [];
+      if (info.maxTemp != null) parts.push(`<span class="temp-max">最高 ${info.maxTemp}℃</span>`);
+      if (info.minTemp != null) parts.push(`<span class="temp-min">最低 ${info.minTemp}℃</span>`);
+      weatherTempEl.innerHTML = parts.join(" / ");
+
+      const dt = parseDateKey(selectedKey);
+      const labelDate = `${dt.getMonth() + 1}/${dt.getDate()}`;
+      const popText = info.popMax != null ? ` ・ 降水確率 ${info.popMax}%` : "";
+      weatherMetaEl.textContent = `${weatherLocationLabel}（${labelDate}の予報${popText}）`;
+    }
+
+    // 天気カードの何もない場所をトリプルタップしたときだけ郵便番号設定を開く
+    weatherCardEl.addEventListener("click", (e) => {
+      if (e.target.closest("button, input, .weather-setup-box")) {
+        weatherTapCount = 0;
+        clearTimeout(weatherTapTimer);
+        return;
+      }
+
+      weatherTapCount += 1;
+      clearTimeout(weatherTapTimer);
+
+      if (weatherTapCount >= 3) {
+        weatherTapCount = 0;
+        zipInputEl.value = savedZip;
+        weatherSetupBoxEl.classList.add("open");
+        zipInputEl.focus();
+      } else {
+        weatherTapTimer = setTimeout(() => {
+          weatherTapCount = 0;
+        }, 500);
+      }
+    });
+
+    weatherSetupCloseBtn.onclick = () => {
+      weatherSetupBoxEl.classList.remove("open");
+    };
+
+    zipSearchBtn.onclick = () => {
+      fetchWeatherByZip(zipInputEl.value);
+      weatherSetupBoxEl.classList.remove("open");
+    };
+
+    zipInputEl.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        fetchWeatherByZip(zipInputEl.value);
+        weatherSetupBoxEl.classList.remove("open");
+      }
+    });
+
+    function setSyncStatus(text, type = "") {
+      syncStatusEl.textContent = text;
+      syncStatusEl.className = "sync-status" + (type ? ` ${type}` : "");
+    }
+
+    function buildEventGroups(eventsList) {
+      const groupsMap = new Map();
+
+      for (const ev of eventsList) {
+        if (!ev || !ev.dateKey) continue;
+        const rawId = String(ev.id || "");
+        const sepIdx = rawId.lastIndexOf("__");
+        const baseKey = sepIdx !== -1 ? rawId.slice(0, sepIdx) : `${ev.title || ""}__${ev.time || ""}`;
+        const groupKey = `${baseKey}__${ev.title || ""}__${ev.time || ""}`;
+
+        if (!groupsMap.has(groupKey)) {
+          groupsMap.set(groupKey, {
+            groupKey,
+            title: ev.title || "(タイトルなし)",
+            time: ev.time || "",
+            dateKeys: new Set()
+          });
+        }
+        groupsMap.get(groupKey).dateKeys.add(ev.dateKey);
+      }
+
+      const spans = [];
+      for (const grp of groupsMap.values()) {
+        const sortedKeys = Array.from(grp.dateKeys).sort();
+        if (sortedKeys.length === 0) continue;
+
+        let segStart = parseDateKey(sortedKeys[0]);
+        let segPrev = new Date(segStart.getTime());
+
+        for (let i = 1; i < sortedKeys.length; i++) {
+          const curDate = parseDateKey(sortedKeys[i]);
+          const expectedNext = new Date(segPrev.getFullYear(), segPrev.getMonth(), segPrev.getDate() + 1);
+          if (curDate.getTime() === expectedNext.getTime()) {
+            segPrev = curDate;
+          } else {
+            spans.push({
+              title: grp.title,
+              time: grp.time,
+              startDate: segStart,
+              endDate: segPrev
+            });
+            segStart = curDate;
+            segPrev = curDate;
+          }
+        }
+        spans.push({
+          title: grp.title,
+          time: grp.time,
+          startDate: segStart,
+          endDate: segPrev
+        });
+      }
+
+      spans.sort((a, b) => {
+        if (a.startDate.getTime() !== b.startDate.getTime()) {
+          return a.startDate.getTime() - b.startDate.getTime();
+        }
+        const durA = b.endDate.getTime() - a.endDate.getTime();
+        if (durA !== 0) return durA;
+        return (a.time || "99:99").localeCompare(b.time || "99:99");
+      });
+
+      return spans;
+    }
+
+    async function fetchIcalEvents() {
+      const baseUrl = savedGasUrl.trim();
+      if (!baseUrl) {
+        setSyncStatus("iCal連携: 未設定");
+        syncBtn.disabled = true;
+        return;
+      }
+      if (isLoadingIcal) return;
+
+      isLoadingIcal = true;
+      syncBtn.disabled = true;
+      setSyncStatus("iCal予定を読み込み中...");
+
+      try {
+        const sep = baseUrl.includes("?") ? "&" : "?";
+        const tokenQuery = savedToken ? `${sep}token=${encodeURIComponent(savedToken)}` : "";
+        const url = `${baseUrl}${tokenQuery}`;
+        const res = await fetch(url, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || "GAS returned error");
+
+        rawEvents = Array.isArray(data.events) ? data.events : [];
+        const map = {};
+        for (const ev of rawEvents) {
+          if (!ev.dateKey) continue;
+          if (!map[ev.dateKey]) map[ev.dateKey] = [];
+          map[ev.dateKey].push({
+            id: `ical_${ev.id}`,
+            time: ev.time || "",
+            title: ev.title || "(タイトルなし)"
+          });
+        }
+        icalEventsByDate = map;
+        setSyncStatus("iCal連携: 同期済み", "ok");
+        renderCalendar();
+      } catch (err) {
+        console.error(err);
+        rawEvents = [];
+        icalEventsByDate = {};
+        renderCalendar();
+        setSyncStatus("iCal連携: URLまたは合言葉を確認してください", "err");
+      } finally {
+        isLoadingIcal = false;
+        syncBtn.disabled = !savedGasUrl.trim();
+      }
+    }
+
+    calPanelEl.addEventListener("click", (e) => {
+      if (e.target.closest("button, input, .day-cell, .event-item, .setup-box, .event-span-bar, .more-badge-btn")) {
+        calTapCount = 0;
+        clearTimeout(calTapTimer);
+        return;
+      }
+
+      calTapCount += 1;
+      clearTimeout(calTapTimer);
+
+      if (calTapCount >= 3) {
+        calTapCount = 0;
+        gasUrlInputEl.value = savedGasUrl;
+        tokenInputEl.value = savedToken;
+        setupBoxEl.classList.add("open");
+        gasUrlInputEl.focus();
+      } else {
+        calTapTimer = setTimeout(() => {
+          calTapCount = 0;
+        }, 500);
+      }
+    });
+
+    setupCloseBtn.onclick = () => {
+      setupBoxEl.classList.remove("open");
+    };
+
+    setupSaveBtn.onclick = () => {
+      savedGasUrl = gasUrlInputEl.value.trim();
+      savedToken = tokenInputEl.value.trim();
+      saveItem(GAS_URL_STORAGE_KEY, savedGasUrl);
+      saveItem(TOKEN_STORAGE_KEY, savedToken);
+      setupBoxEl.classList.remove("open");
+      fetchIcalEvents();
+    };
+
+    setupClearBtn.onclick = () => {
+      savedGasUrl = "";
+      savedToken = "";
+      gasUrlInputEl.value = "";
+      tokenInputEl.value = "";
+      saveItem(GAS_URL_STORAGE_KEY, "");
+      saveItem(TOKEN_STORAGE_KEY, "");
+      rawEvents = [];
+      icalEventsByDate = {};
+      renderCalendar();
+      setSyncStatus("iCal連携: 未設定");
+      syncBtn.disabled = true;
+    };
+
+    function getEventsForDate(dateKey) {
+      return (icalEventsByDate[dateKey] || []).slice().sort((a, b) => {
+        return (a.time || "99:99").localeCompare(b.time || "99:99");
+      });
+    }
+
+    function updateClock() {
+      const now = new Date();
+      dateEl.textContent = now.toLocaleDateString("ja-JP", {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+        weekday: "short"
+      });
+
+      const hh = pad(now.getHours());
+      const mm = pad(now.getMinutes());
+      const ss = pad(now.getSeconds());
+
+      if (showSeconds) {
+        timeEl.innerHTML = `${hh}:${mm}<span class="seconds">${ss}</span>`;
+      } else {
+        timeEl.textContent = `${hh}:${mm}`;
+      }
+      document.title = `${hh}:${mm} - Clock & Calendar`;
+    }
+
+    function renderCalendar() {
+      const todayKey = formatKey(new Date());
+      calTitleEl.textContent = `${viewYear}年 ${viewMonth + 1}月`;
+      calBoardEl.innerHTML = "";
+
+      const dowRow = document.createElement("div");
+      dowRow.className = "dow-row";
+      const dows = ["日", "月", "火", "水", "木", "金", "土"];
+      dows.forEach((label, idx) => {
+        const el = document.createElement("div");
+        el.className = "dow" + (idx === 0 ? " sun" : idx === 6 ? " sat" : "");
+        el.textContent = label;
+        dowRow.appendChild(el);
+      });
+      calBoardEl.appendChild(dowRow);
+
+      const firstDay = new Date(viewYear, viewMonth, 1);
+      const startDow = firstDay.getDay();
+      const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+      const prevMonthDays = new Date(viewYear, viewMonth, 0).getDate();
+
+      const allCells = [];
+      for (let i = startDow - 1; i >= 0; i--) {
+        allCells.push({
+          dateObj: new Date(viewYear, viewMonth - 1, prevMonthDays - i),
+          isOtherMonth: true
+        });
+      }
+      for (let d = 1; d <= daysInMonth; d++) {
+        allCells.push({
+          dateObj: new Date(viewYear, viewMonth, d),
+          isOtherMonth: false
+        });
+      }
+      const trailing = (7 - (allCells.length % 7)) % 7;
+      for (let d = 1; d <= trailing; d++) {
+        allCells.push({
+          dateObj: new Date(viewYear, viewMonth + 1, d),
+          isOtherMonth: true
+        });
+      }
+
+      const allSpans = buildEventGroups(rawEvents);
+
+      for (let w = 0; w < allCells.length; w += 7) {
+        const weekSlice = allCells.slice(w, w + 7);
+        const weekStart = new Date(
+          weekSlice[0].dateObj.getFullYear(),
+          weekSlice[0].dateObj.getMonth(),
+          weekSlice[0].dateObj.getDate()
+        );
+        const weekEnd = new Date(
+          weekSlice[6].dateObj.getFullYear(),
+          weekSlice[6].dateObj.getMonth(),
+          weekSlice[6].dateObj.getDate()
+        );
+
+        const weekRow = document.createElement("div");
+        weekRow.className = "week-row";
+
+        const daysGrid = document.createElement("div");
+        daysGrid.className = "week-days";
+
+        weekSlice.forEach((item) => {
+          const key = formatKey(item.dateObj);
+          const dow = item.dateObj.getDay();
+          const cell = document.createElement("div");
+          cell.className = "day-cell";
+          if (item.isOtherMonth) cell.classList.add("other-month");
+          if (dow === 0) cell.classList.add("sun");
+          if (dow === 6) cell.classList.add("sat");
+          if (key === todayKey) cell.classList.add("today");
+          if (key === selectedKey) cell.classList.add("selected");
+
+          const topRow = document.createElement("div");
+          topRow.className = "day-top";
+
+          const numSpan = document.createElement("span");
+          numSpan.className = "day-num";
+          numSpan.textContent = item.dateObj.getDate();
+          topRow.appendChild(numSpan);
+
+          cell.appendChild(topRow);
+          cell.onclick = () => {
+            selectedKey = key;
+            viewYear = item.dateObj.getFullYear();
+            viewMonth = item.dateObj.getMonth();
+            renderCalendar();
+          };
+          daysGrid.appendChild(cell);
+        });
+
+        weekRow.appendChild(daysGrid);
+
+        const weekSegments = [];
+        for (const sp of allSpans) {
+          if (sp.endDate.getTime() < weekStart.getTime() || sp.startDate.getTime() > weekEnd.getTime()) {
+            continue;
+          }
+          const segStartDate = sp.startDate.getTime() > weekStart.getTime() ? sp.startDate : weekStart;
+          const segEndDate = sp.endDate.getTime() < weekEnd.getTime() ? sp.endDate : weekEnd;
+
+          const startCol = Math.round((segStartDate.getTime() - weekStart.getTime()) / (24 * 60 * 60 * 1000)) + 1;
+          const endCol = Math.round((segEndDate.getTime() - weekStart.getTime()) / (24 * 60 * 60 * 1000)) + 1;
+          const continuesBefore = sp.startDate.getTime() < weekStart.getTime();
+          const continuesAfter = sp.endDate.getTime() > weekEnd.getTime();
+
+          weekSegments.push({
+            title: sp.title,
+            time: sp.time,
+            startCol,
+            endCol,
+            continuesBefore,
+            continuesAfter,
+            clickKey: formatKey(segStartDate)
+          });
+        }
+
+        if (weekSegments.length > 0) {
+          const eventsLayer = document.createElement("div");
+          eventsLayer.className = "week-events-layer";
+
+          const dayEventCounts = new Array(7).fill(0);
+          for (const seg of weekSegments) {
+            for (let c = seg.startCol; c <= seg.endCol; c++) {
+              dayEventCounts[c - 1] += 1;
+            }
+          }
+
+          const maxVisibleChips = 2;
+          const rowSlots = [];
+
+          for (const seg of weekSegments) {
+            let placedRow = -1;
+            for (let r = 0; r < maxVisibleChips; r++) {
+              if (!rowSlots[r]) rowSlots[r] = new Array(8).fill(false);
+              let canPlace = true;
+              for (let c = seg.startCol; c <= seg.endCol; c++) {
+                if (rowSlots[r][c]) {
+                  canPlace = false;
+                  break;
+                }
+              }
+              if (canPlace) {
+                placedRow = r;
+                for (let c = seg.startCol; c <= seg.endCol; c++) {
+                  rowSlots[r][c] = true;
+                }
+                break;
+              }
+            }
+
+            if (placedRow !== -1) {
+              const bar = document.createElement("div");
+              bar.className = "event-span-bar";
+              if (seg.continuesBefore) bar.classList.add("cont-left");
+              if (seg.continuesAfter) bar.classList.add("cont-right");
+              bar.style.gridRow = String(placedRow + 1);
+              bar.style.gridColumn = `${seg.startCol} / ${seg.endCol + 1}`;
+
+              if (seg.time && !seg.continuesBefore) {
+                const timeSpan = document.createElement("span");
+                timeSpan.className = "event-span-time";
+                timeSpan.textContent = seg.time;
+                bar.appendChild(timeSpan);
+              }
+              bar.appendChild(document.createTextNode(seg.title));
+              bar.onclick = (ev) => {
+                ev.stopPropagation();
+                selectedKey = seg.clickKey;
+                const dt = parseDateKey(selectedKey);
+                viewYear = dt.getFullYear();
+                viewMonth = dt.getMonth();
+                renderCalendar();
+              };
+              eventsLayer.appendChild(bar);
+            }
+          }
+
+          for (let idx = 0; idx < 7; idx++) {
+            const colNum = idx + 1;
+            let visibleInCol = 0;
+            for (let r = 0; r < maxVisibleChips; r++) {
+              if (rowSlots[r] && rowSlots[r][colNum]) {
+                visibleInCol += 1;
+              }
+            }
+            const extra = dayEventCounts[idx] - visibleInCol;
+            if (extra > 0) {
+              const moreBtn = document.createElement("button");
+              moreBtn.type = "button";
+              moreBtn.className = "more-badge-btn";
+              moreBtn.style.gridRow = String(maxVisibleChips + 1);
+              moreBtn.style.gridColumn = `${colNum} / ${colNum + 1}`;
+              moreBtn.textContent = `+${extra}件`;
+              moreBtn.onclick = (ev) => {
+                ev.stopPropagation();
+                const dt = weekSlice[idx].dateObj;
+                selectedKey = formatKey(dt);
+                viewYear = dt.getFullYear();
+                viewMonth = dt.getMonth();
+                renderCalendar();
+              };
+              eventsLayer.appendChild(moreBtn);
+            }
+          }
+
+          weekRow.appendChild(eventsLayer);
+        }
+
+        calBoardEl.appendChild(weekRow);
+      }
+
+      renderEvents();
+      renderWeatherForSelectedDate();
+    }
+
+    function renderEvents() {
+      const dt = parseDateKey(selectedKey);
+      selectedDateLabelEl.textContent =
+        dt.toLocaleDateString("ja-JP", {
+          month: "long",
+          day: "numeric",
+          weekday: "short"
+        }) + " の予定";
+
+      const list = getEventsForDate(selectedKey);
+      eventCountEl.textContent = `${list.length}件`;
+      eventListEl.innerHTML = "";
+      emptyMsgEl.style.display = list.length === 0 ? "block" : "none";
+
+      for (const ev of list) {
+        const li = document.createElement("li");
+        li.className = "event-item";
+
+        const dot = document.createElement("span");
+        dot.className = "event-dot";
+
+        const timeElItem = document.createElement("span");
+        if (ev.time) {
+          timeElItem.className = "event-time";
+          timeElItem.textContent = ev.time;
+        } else {
+          timeElItem.className = "event-allday";
+          timeElItem.textContent = "終日";
+        }
+
+        const titleElItem = document.createElement("span");
+        titleElItem.className = "event-title";
+        titleElItem.textContent = ev.title;
+
+        li.appendChild(dot);
+        li.appendChild(timeElItem);
+        li.appendChild(titleElItem);
+        eventListEl.appendChild(li);
+      }
+    }
+
+    document.getElementById("prev-month").onclick = () => {
+      viewMonth -= 1;
+      if (viewMonth < 0) {
+        viewMonth = 11;
+        viewYear -= 1;
+      }
+      renderCalendar();
+    };
+
+    document.getElementById("next-month").onclick = () => {
+      viewMonth += 1;
+      if (viewMonth > 11) {
+        viewMonth = 0;
+        viewYear += 1;
+      }
+      renderCalendar();
+    };
+
+    document.getElementById("today-btn").onclick = () => {
+      const now = new Date();
+      viewYear = now.getFullYear();
+      viewMonth = now.getMonth();
+      selectedKey = formatKey(now);
+      renderCalendar();
+    };
+
+    syncBtn.onclick = () => {
+      fetchIcalEvents();
+    };
+
+    function resetIdle() {
+      document.body.classList.remove("idle");
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => {
+        const activeTag = document.activeElement?.tagName;
+        if (activeTag === "INPUT" || colorPopoverEl.classList.contains("open")) return;
+        document.body.classList.add("idle");
+      }, 4000);
+    }
+
+    ["mousemove", "mousedown", "touchstart", "keydown"].forEach((ev) => {
+      window.addEventListener(ev, resetIdle, { passive: true });
+    });
+
+    const calToggleBtn = document.getElementById("cal-toggle-btn");
+    calToggleBtn.onclick = () => {
+      showCalendar = !showCalendar;
+      calToggleBtn.textContent = `カレンダー: ${showCalendar ? "ON" : "OFF"}`;
+      calToggleBtn.classList.toggle("active", showCalendar);
+      calPanelEl.style.display = showCalendar ? "block" : "none";
+      stageEl.classList.toggle("clock-only", !showCalendar);
+    };
+
+    const secBtn = document.getElementById("sec-btn");
+    secBtn.onclick = () => {
+      showSeconds = !showSeconds;
+      secBtn.textContent = `秒: ${showSeconds ? "ON" : "OFF"}`;
+      updateClock();
+    };
+
+    const dimBtn = document.getElementById("dim-btn");
+    dimBtn.onclick = () => {
+      dimIndex = (dimIndex + 1) % dimLevels.length;
+      const val = dimLevels[dimIndex];
+      document.documentElement.style.setProperty("--opacity", val);
+      dimBtn.textContent = `輝度: ${Math.round(val * 100)}%`;
+    };
+
+    document.getElementById("fs-btn").onclick = () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.();
+      } else {
+        document.exitFullscreen?.();
+      }
+    };
+
+    applyColors(savedBg, savedFg);
+    applyWeatherVisibility();
+    setInterval(updateClock, 200);
+    setInterval(fetchIcalEvents, 30 * 60 * 1000);
+    updateClock();
+    renderCalendar();
+    if (savedGasUrl) {
+      fetchIcalEvents();
+    }
+    if (showWeather && savedZip) {
+      fetchWeatherByZip(savedZip);
+    }
+    resetIdle();
+  </script>
+</body>
+</html>
