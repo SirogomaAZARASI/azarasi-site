@@ -154,6 +154,7 @@
       display: flex;
       flex-direction: column;
       align-items: center;
+      width: 100%;
     }
     .date-sub {
       color: var(--muted);
@@ -179,13 +180,18 @@
     /* 天気カード */
     .weather-card {
       margin-top: 24px;
-      width: min(440px, 100%);
+      width: min(460px, 100%);
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 20px;
       padding: 14px 16px;
       text-align: left;
       backdrop-filter: blur(8px);
+      cursor: pointer;
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+    .weather-card:hover {
+      border-color: rgba(255, 255, 255, 0.26);
     }
     .weather-card.hidden {
       display: none;
@@ -197,6 +203,7 @@
       margin-bottom: 12px;
       padding-bottom: 12px;
       border-bottom: 1px solid var(--border);
+      cursor: default;
     }
     .weather-setup-box.open {
       display: flex;
@@ -229,6 +236,15 @@
       gap: 10px;
       flex-wrap: wrap;
     }
+    .weather-summary-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .weather-main-icon {
+      font-size: 1.35rem;
+      line-height: 1;
+    }
     .weather-summary {
       font-size: 1.12rem;
       font-weight: 600;
@@ -240,10 +256,116 @@
     }
     .temp-max { color: #f87171; font-weight: 600; }
     .temp-min { color: var(--accent); font-weight: 600; }
-    .weather-meta {
+    .weather-meta-row {
       margin-top: 5px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
       font-size: 0.75rem;
       color: var(--muted);
+    }
+    .weather-expand-hint {
+      font-size: 0.72rem;
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    /* タップで展開する詳細予報（今後24時間 & 週間予報） */
+    .weather-details {
+      display: none;
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      flex-direction: column;
+      gap: 14px;
+      cursor: default;
+    }
+    .weather-details.open {
+      display: flex;
+    }
+    .forecast-section-title {
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 7px;
+      letter-spacing: 0.03em;
+    }
+
+    /* 今後24時間横スクロール */
+    .hourly-strip {
+      display: flex;
+      gap: 7px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      scrollbar-width: thin;
+    }
+    .hourly-item {
+      flex: 0 0 58px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      padding: 7px 4px;
+      border-radius: 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      font-size: 0.74rem;
+      font-variant-numeric: tabular-nums;
+    }
+    .hourly-time {
+      color: var(--muted);
+      font-size: 0.7rem;
+    }
+    .hourly-icon {
+      font-size: 1.15rem;
+      line-height: 1.2;
+    }
+    .hourly-pop {
+      color: var(--accent);
+      font-size: 0.68rem;
+      font-weight: 500;
+    }
+    .hourly-temp {
+      font-weight: 600;
+      font-size: 0.8rem;
+    }
+
+    /* 週間予報リスト */
+    .weekly-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .weekly-row {
+      display: grid;
+      grid-template-columns: 1.2fr 0.6fr 0.8fr 1.4fr;
+      align-items: center;
+      padding: 6px 10px;
+      border-radius: 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      font-size: 0.78rem;
+      font-variant-numeric: tabular-nums;
+    }
+    .weekly-day {
+      font-weight: 500;
+    }
+    .weekly-day.sun { color: #f87171; }
+    .weekly-day.sat { color: #60a5fa; }
+    .weekly-icon {
+      text-align: center;
+      font-size: 1.05rem;
+      line-height: 1;
+    }
+    .weekly-pop {
+      color: var(--accent);
+      font-size: 0.74rem;
+      text-align: center;
+    }
+    .weekly-temps {
+      text-align: right;
+      font-size: 0.76rem;
     }
 
     /* カレンダー＆予定エリア */
@@ -604,10 +726,27 @@
         </div>
 
         <div class="weather-main">
-          <span id="weather-summary" class="weather-summary">天気カードで3回タップして郵便番号を設定</span>
+          <div class="weather-summary-wrap">
+            <span id="weather-main-icon" class="weather-main-icon"></span>
+            <span id="weather-summary" class="weather-summary">天気カードで3回タップして郵便番号を設定</span>
+          </div>
           <span id="weather-temp" class="weather-temp"></span>
         </div>
-        <div id="weather-meta" class="weather-meta">1日の天気推移（例: 晴れ時々曇り・雨のち晴れ）を表示します</div>
+        <div class="weather-meta-row">
+          <span id="weather-meta" class="weather-meta">タップで24時間・週間予報を表示</span>
+          <span id="weather-expand-hint" class="weather-expand-hint"></span>
+        </div>
+
+        <div id="weather-details" class="weather-details">
+          <div>
+            <div class="forecast-section-title">今後24時間の予報</div>
+            <div id="hourly-strip" class="hourly-strip"></div>
+          </div>
+          <div>
+            <div class="forecast-section-title">週間予報（7日間）</div>
+            <div id="weekly-list" class="weekly-list"></div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -741,9 +880,14 @@
     const weatherSetupCloseBtn = document.getElementById("weather-setup-close-btn");
     const zipInputEl = document.getElementById("zip-input");
     const zipSearchBtn = document.getElementById("zip-search-btn");
+    const weatherMainIconEl = document.getElementById("weather-main-icon");
     const weatherSummaryEl = document.getElementById("weather-summary");
     const weatherTempEl = document.getElementById("weather-temp");
     const weatherMetaEl = document.getElementById("weather-meta");
+    const weatherExpandHintEl = document.getElementById("weather-expand-hint");
+    const weatherDetailsEl = document.getElementById("weather-details");
+    const hourlyStripEl = document.getElementById("hourly-strip");
+    const weeklyListEl = document.getElementById("weekly-list");
 
     let showCalendar = true;
     let showWeather = loadItem(WEATHER_ENABLED_KEY) !== "0";
@@ -755,13 +899,15 @@
     let idleTimer = null;
 
     const nowInit = new Date();
+    let lastKnownDateKey = formatKey(nowInit);
     let viewYear = nowInit.getFullYear();
     let viewMonth = nowInit.getMonth();
-    let selectedKey = formatKey(nowInit);
+    let selectedKey = lastKnownDateKey;
 
     let rawEvents = [];
     let icalEventsByDate = {};
     let isLoadingIcal = false;
+    let isLoadingWeather = false;
 
     let savedGasUrl = loadItem(GAS_URL_STORAGE_KEY);
     let savedToken = loadItem(TOKEN_STORAGE_KEY);
@@ -774,7 +920,10 @@
     zipInputEl.value = savedZip;
 
     let weatherDataByDate = {};
+    let hourlyForecastList = [];
+    let weeklyForecastList = [];
     let weatherLocationLabel = "";
+    let weatherDetailsOpen = false;
 
     let calTapCount = 0;
     let calTapTimer = null;
@@ -813,7 +962,27 @@
       } catch (_) {}
     }
 
-    // スリープ防止（Screen Wake Lock API）
+    function handleDayChangeIfNeeded(nowDate) {
+      const currentKey = formatKey(nowDate);
+      if (currentKey === lastKnownDateKey) return;
+
+      const prevKey = lastKnownDateKey;
+      lastKnownDateKey = currentKey;
+
+      const followToday = selectedKey === prevKey;
+      if (followToday) {
+        selectedKey = currentKey;
+        viewYear = nowDate.getFullYear();
+        viewMonth = nowDate.getMonth();
+      }
+
+      renderCalendar();
+
+      if (showWeather && savedZip) {
+        fetchWeatherByZip(savedZip);
+      }
+    }
+
     function updateWakeLockButton() {
       if (!("wakeLock" in navigator)) {
         wakeLockBtn.textContent = "スリープ防止: 非対応";
@@ -849,9 +1018,7 @@
         wakeLockSentinel.addEventListener("release", () => {
           wakeLockSentinel = null;
         });
-      } catch (_) {
-        // バッテリー残量低下やユーザージェスチャー未発生時は次回操作時に再取得
-      }
+      } catch (_) {}
     }
 
     wakeLockBtn.onclick = () => {
@@ -860,8 +1027,11 @@
     };
 
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible" && wakeLockEnabled) {
-        syncWakeLock();
+      if (document.visibilityState === "visible") {
+        handleDayChangeIfNeeded(new Date());
+        if (wakeLockEnabled) {
+          syncWakeLock();
+        }
       }
     });
 
@@ -882,6 +1052,8 @@
       weatherToggleBtn.classList.toggle("active", showWeather);
       if (!showWeather) {
         weatherSetupBoxEl.classList.remove("open");
+        weatherDetailsOpen = false;
+        weatherDetailsEl.classList.remove("open");
       }
       saveItem(WEATHER_ENABLED_KEY, showWeather ? "1" : "0");
     }
@@ -889,7 +1061,7 @@
     weatherToggleBtn.onclick = () => {
       showWeather = !showWeather;
       applyWeatherVisibility();
-      if (showWeather && savedZip && Object.keys(weatherDataByDate).length === 0) {
+      if (showWeather && savedZip) {
         fetchWeatherByZip(savedZip);
       }
     };
@@ -914,7 +1086,6 @@
       }
     });
 
-    // WMOコード -> 晴れ / 曇り / 雨 / 雪 / 雷
     function wmoToCategory(code) {
       const c = Number(code);
       if (c === 0 || c === 1 || c === 2) return "晴れ";
@@ -925,7 +1096,17 @@
       return "曇り";
     }
 
-    // 1時間ごとのカテゴリ推移から「時々」「のち」を含む自然文を生成
+    function wmoToIcon(code, isNight = false) {
+      const c = Number(code);
+      if (c === 0 || c === 1) return isNight ? "🌙" : "☀️";
+      if (c === 2) return isNight ? "☁️" : "⛅";
+      if (c === 3 || c === 45 || c === 48) return "☁️";
+      if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) return "🌧️";
+      if ((c >= 71 && c <= 77) || c === 85 || c === 86) return "❄️";
+      if (c >= 95) return "⛈️";
+      return "☁️";
+    }
+
     function buildDayProgressionText(hourlyTimes, hourlyCodes, targetDateKey, fallbackCode) {
       const dayCats = [];
       for (let i = 0; i < hourlyTimes.length; i++) {
@@ -1042,15 +1223,16 @@
     async function fetchWeatherByZip(rawZip) {
       const cleaned = String(rawZip || "").replace(/[^0-9]/g, "");
       if (cleaned.length !== 7) {
+        weatherMainIconEl.textContent = "";
         weatherSummaryEl.textContent = "7桁の郵便番号を入力してください";
         weatherTempEl.textContent = "";
         weatherMetaEl.textContent = "例: 810-0001 または 8100001";
+        weatherExpandHintEl.textContent = "";
         return;
       }
 
-      weatherSummaryEl.textContent = "天気を取得中...";
-      weatherTempEl.textContent = "";
-      weatherMetaEl.textContent = `郵便番号 ${cleaned.slice(0, 3)}-${cleaned.slice(3)}`;
+      if (isLoadingWeather) return;
+      isLoadingWeather = true;
 
       try {
         const zipRes = await fetch(`https://zipcloud.ibsnet.co.jp/api/search?zipcode=${cleaned}`);
@@ -1088,7 +1270,8 @@
 
         const forecastUrl =
           `https://api.open-meteo.com/v1/forecast?latitude=${loc.latitude}&longitude=${loc.longitude}` +
-          `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&hourly=weather_code&timezone=Asia%2FTokyo&forecast_days=14`;
+          `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max` +
+          `&hourly=weather_code,temperature_2m,precipitation_probability&timezone=Asia%2FTokyo&forecast_days=14`;
 
         const wRes = await fetch(forecastUrl);
         const wJson = await wRes.json();
@@ -1102,28 +1285,66 @@
         const dMax = wJson.daily.temperature_2m_max || [];
         const dMin = wJson.daily.temperature_2m_min || [];
         const dPop = wJson.daily.precipitation_probability_max || [];
+
         const hTimes = (wJson.hourly && wJson.hourly.time) || [];
         const hCodes = (wJson.hourly && wJson.hourly.weather_code) || [];
+        const hTemps = (wJson.hourly && wJson.hourly.temperature_2m) || [];
+        const hPops = (wJson.hourly && wJson.hourly.precipitation_probability) || [];
 
+        const weekly = [];
         for (let i = 0; i < dTimes.length; i++) {
           const dk = dTimes[i];
-          map[dk] = {
+          const item = {
+            dateKey: dk,
+            icon: wmoToIcon(dCodes[i], false),
             summary: buildDayProgressionText(hTimes, hCodes, dk, dCodes[i]),
             maxTemp: dMax[i] != null ? Math.round(dMax[i]) : null,
             minTemp: dMin[i] != null ? Math.round(dMin[i]) : null,
             popMax: dPop[i] != null ? Math.round(dPop[i]) : null
           };
+          map[dk] = item;
+          if (i < 7) {
+            weekly.push(item);
+          }
+        }
+
+        const now = new Date();
+        const currentHourPrefix = `${formatKey(now)}T${pad(now.getHours())}:00`;
+        let startIdx = hTimes.findIndex((t) => String(t) >= currentHourPrefix);
+        if (startIdx < 0) startIdx = 0;
+
+        const next24 = [];
+        for (let i = startIdx; i < Math.min(startIdx + 24, hTimes.length); i++) {
+          const rawT = String(hTimes[i] || "");
+          const hourNum = Number(rawT.slice(11, 13));
+          const isNight = hourNum < 6 || hourNum >= 18;
+          next24.push({
+            timeLabel: `${hourNum}時`,
+            icon: wmoToIcon(hCodes[i], isNight),
+            pop: hPops[i] != null ? Math.round(hPops[i]) : 0,
+            temp: hTemps[i] != null ? Math.round(hTemps[i]) : null
+          });
         }
 
         weatherDataByDate = map;
+        weeklyForecastList = weekly;
+        hourlyForecastList = next24;
         savedZip = cleaned;
         zipInputEl.value = cleaned;
         saveItem(ZIP_CODE_KEY, cleaned);
+
         renderWeatherForSelectedDate();
+        renderWeatherDetails();
       } catch (err) {
         console.error(err);
-        weatherSummaryEl.textContent = "天気の取得に失敗しました";
-        weatherMetaEl.textContent = "通信環境や郵便番号をご確認ください";
+        if (Object.keys(weatherDataByDate).length === 0) {
+          weatherMainIconEl.textContent = "";
+          weatherSummaryEl.textContent = "天気の取得に失敗しました";
+          weatherMetaEl.textContent = "通信環境や郵便番号をご確認ください";
+          weatherExpandHintEl.textContent = "";
+        }
+      } finally {
+        isLoadingWeather = false;
       }
     }
 
@@ -1132,13 +1353,16 @@
       const info = weatherDataByDate[selectedKey];
       if (!info) {
         if (savedZip) {
+          weatherMainIconEl.textContent = "";
           weatherSummaryEl.textContent = "選択日の予報データなし";
           weatherTempEl.textContent = "";
           weatherMetaEl.textContent = weatherLocationLabel ? `${weatherLocationLabel}（予報は最大2週間先まで）` : "";
+          weatherExpandHintEl.textContent = hourlyForecastList.length > 0 ? (weatherDetailsOpen ? "▲ 閉じる" : "▼ 24h・週間") : "";
         }
         return;
       }
 
+      weatherMainIconEl.textContent = info.icon;
       weatherSummaryEl.textContent = info.summary;
       const parts = [];
       if (info.maxTemp != null) parts.push(`<span class="temp-max">最高 ${info.maxTemp}℃</span>`);
@@ -1149,11 +1373,54 @@
       const labelDate = `${dt.getMonth() + 1}/${dt.getDate()}`;
       const popText = info.popMax != null ? ` ・ 降水確率 ${info.popMax}%` : "";
       weatherMetaEl.textContent = `${weatherLocationLabel}（${labelDate}の予報${popText}）`;
+      weatherExpandHintEl.textContent = weatherDetailsOpen ? "▲ 閉じる" : "▼ 24h・週間";
     }
 
-    // 天気カードの何もない場所をトリプルタップしたときだけ郵便番号設定を開く
+    function renderWeatherDetails() {
+      hourlyStripEl.innerHTML = "";
+      for (const h of hourlyForecastList) {
+        const card = document.createElement("div");
+        card.className = "hourly-item";
+        card.innerHTML = `
+          <span class="hourly-time">${h.timeLabel}</span>
+          <span class="hourly-icon">${h.icon}</span>
+          <span class="hourly-pop">${h.pop}%</span>
+          <span class="hourly-temp">${h.temp != null ? `${h.temp}°` : "-"}</span>
+        `;
+        hourlyStripEl.appendChild(card);
+      }
+
+      weeklyListEl.innerHTML = "";
+      const todayKey = formatKey(new Date());
+      const dowNames = ["日", "月", "火", "水", "木", "金", "土"];
+
+      for (const w of weeklyForecastList) {
+        const dt = parseDateKey(w.dateKey);
+        const dow = dt.getDay();
+        const dayStr = w.dateKey === todayKey
+          ? `今日 (${dowNames[dow]})`
+          : `${dt.getMonth() + 1}/${dt.getDate()} (${dowNames[dow]})`;
+
+        const row = document.createElement("div");
+        row.className = "weekly-row";
+
+        const dayClass = dow === 0 ? "weekly-day sun" : dow === 6 ? "weekly-day sat" : "weekly-day";
+        const maxStr = w.maxTemp != null ? `<span class="temp-max">${w.maxTemp}°</span>` : "-";
+        const minStr = w.minTemp != null ? `<span class="temp-min">${w.minTemp}°</span>` : "-";
+        const popStr = w.popMax != null ? `${w.popMax}%` : "-";
+
+        row.innerHTML = `
+          <span class="${dayClass}">${dayStr}</span>
+          <span class="weekly-icon">${w.icon}</span>
+          <span class="weekly-pop">${popStr}</span>
+          <span class="weekly-temps">${maxStr} / ${minStr}</span>
+        `;
+        weeklyListEl.appendChild(row);
+      }
+    }
+
     weatherCardEl.addEventListener("click", (e) => {
-      if (e.target.closest("button, input, .weather-setup-box")) {
+      if (e.target.closest("button, input, .weather-setup-box, .hourly-strip")) {
         weatherTapCount = 0;
         clearTimeout(weatherTapTimer);
         return;
@@ -1169,8 +1436,13 @@
         zipInputEl.focus();
       } else {
         weatherTapTimer = setTimeout(() => {
+          if (weatherTapCount === 1 && hourlyForecastList.length > 0) {
+            weatherDetailsOpen = !weatherDetailsOpen;
+            weatherDetailsEl.classList.toggle("open", weatherDetailsOpen);
+            weatherExpandHintEl.textContent = weatherDetailsOpen ? "▲ 閉じる" : "▼ 24h・週間";
+          }
           weatherTapCount = 0;
-        }, 500);
+        }, 280);
       }
     });
 
@@ -1366,6 +1638,8 @@
 
     function updateClock() {
       const now = new Date();
+      handleDayChangeIfNeeded(now);
+
       dateEl.textContent = now.toLocaleDateString("ja-JP", {
         year: "numeric",
         month: "long",
@@ -1727,6 +2001,11 @@
     syncWakeLock();
     setInterval(updateClock, 200);
     setInterval(fetchIcalEvents, 30 * 60 * 1000);
+    setInterval(() => {
+      if (showWeather && savedZip) {
+        fetchWeatherByZip(savedZip);
+      }
+    }, 60 * 60 * 1000);
     updateClock();
     renderCalendar();
     if (savedGasUrl) {
