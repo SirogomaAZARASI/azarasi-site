@@ -1,5 +1,13 @@
 [
   {
+    "site": "azarasi-site",
+    "version": "1.1",
+    "date": "2026/6/30",
+    "title": "AZAsiteサイト名変更",
+    "tags": ["update"],
+    "content": "諸事情によりサイト名を変更しました。"
+  },
+  {
     "site": "AZAtype",
     "version": "1.1",
     "date": "2026/6/30",
