@@ -146,10 +146,19 @@
       grid-template-columns: 1fr;
       justify-items: center;
     }
+
+    /* タブレット・小型画面（960px以下）：常に縦積みでカレンダーを保持 */
     @media (max-width: 960px) {
-      .stage {
-        grid-template-columns: 1fr;
-        gap: 28px;
+      body {
+        align-items: flex-start;
+      }
+      .stage,
+      .stage.clock-only {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 20px;
+        padding: 58px 12px 28px;
       }
     }
 
@@ -162,12 +171,13 @@
       align-items: center;
       justify-content: center;
       width: 100%;
+      min-width: 0;
       align-self: stretch;
-      transition: justify-content 0.28s ease;
+      transition: justify-content 0.25s ease;
     }
     .clock-panel.compact-top {
       justify-content: flex-start;
-      padding-top: 4px;
+      padding-top: 2px;
     }
     .date-sub {
       color: var(--muted);
@@ -190,7 +200,7 @@
       transition: font-size 0.25s ease;
     }
     .clock-panel.compact-top .time {
-      font-size: clamp(2.35rem, 5.2vw, 4.1rem);
+      font-size: clamp(2.25rem, 5vw, 3.9rem);
     }
     .seconds {
       font-size: 0.36em;
@@ -201,7 +211,7 @@
 
     /* 天気カード */
     .weather-card {
-      margin-top: 24px;
+      margin-top: 22px;
       width: min(470px, 100%);
       background: var(--panel);
       border: 1px solid var(--border);
@@ -213,7 +223,7 @@
       transition: border-color 0.2s ease, background 0.2s ease, margin-top 0.25s ease;
     }
     .clock-panel.compact-top .weather-card {
-      margin-top: 12px;
+      margin-top: 10px;
     }
     .weather-card:hover {
       border-color: rgba(255, 255, 255, 0.26);
@@ -332,11 +342,11 @@
     /* タップで展開する詳細予報（今後24時間 & 週間予報） */
     .weather-details {
       display: none;
-      margin-top: 14px;
-      padding-top: 13px;
+      margin-top: 12px;
+      padding-top: 12px;
       border-top: 1px solid var(--border);
       flex-direction: column;
-      gap: 15px;
+      gap: 13px;
       cursor: default;
     }
     .weather-details.open {
@@ -346,7 +356,7 @@
       font-size: 0.75rem;
       font-weight: 600;
       color: var(--muted);
-      margin-bottom: 8px;
+      margin-bottom: 7px;
       letter-spacing: 0.04em;
       display: flex;
       align-items: center;
@@ -358,7 +368,7 @@
       display: flex;
       gap: 8px;
       overflow-x: auto;
-      padding: 2px 2px 8px;
+      padding: 2px 2px 7px;
       scrollbar-width: thin;
       scrollbar-color: var(--border) transparent;
     }
@@ -377,7 +387,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 4px;
-      padding: 8px 4px;
+      padding: 7px 4px;
       border-radius: 14px;
       background: var(--panel);
       border: 1px solid var(--border);
@@ -418,7 +428,7 @@
       align-items: center;
       justify-content: center;
       gap: 5px;
-      padding: 8px 5px;
+      padding: 7px 5px;
       border-radius: 14px;
       font-variant-numeric: tabular-nums;
       transition: transform 0.15s ease;
@@ -455,13 +465,15 @@
     .weekly-list {
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 5px;
+      max-height: 220px;
+      overflow-y: auto;
     }
     .weekly-row {
       display: grid;
       grid-template-columns: 1.25fr 0.6fr 0.8fr 1.35fr;
       align-items: center;
-      padding: 7px 11px;
+      padding: 6px 11px;
       border-radius: 12px;
       background: var(--panel);
       border: 1px solid var(--border);
@@ -496,6 +508,9 @@
 
     /* カレンダー＆予定エリア */
     .cal-panel {
+      display: block;
+      width: 100%;
+      min-width: 0;
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 24px;
@@ -1098,6 +1113,9 @@
     function syncClockCompactState() {
       const isCompact = showWeather && weatherDetailsOpen;
       clockPanelEl.classList.toggle("compact-top", isCompact);
+      if (showCalendar) {
+        calPanelEl.style.display = "block";
+      }
     }
 
     function setWeatherDetailsState(open) {
