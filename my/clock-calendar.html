@@ -231,7 +231,7 @@
     }
     .weather-main {
       display: flex;
-      align-items: baseline;
+      align-items: center;
       justify-content: space-between;
       gap: 10px;
       flex-wrap: wrap;
@@ -239,11 +239,19 @@
     .weather-summary-wrap {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
     }
     .weather-main-icon {
-      font-size: 1.35rem;
-      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      flex-shrink: 0;
+    }
+    .weather-icon-svg {
+      display: block;
+      overflow: visible;
     }
     .weather-summary {
       font-size: 1.12rem;
@@ -257,7 +265,7 @@
     .temp-max { color: #f87171; font-weight: 600; }
     .temp-min { color: var(--accent); font-weight: 600; }
     .weather-meta-row {
-      margin-top: 5px;
+      margin-top: 6px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -305,7 +313,7 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 3px;
+      gap: 4px;
       padding: 7px 4px;
       border-radius: 12px;
       background: var(--panel);
@@ -318,8 +326,10 @@
       font-size: 0.7rem;
     }
     .hourly-icon {
-      font-size: 1.15rem;
-      line-height: 1.2;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 22px;
     }
     .hourly-pop {
       color: var(--accent);
@@ -354,9 +364,10 @@
     .weekly-day.sun { color: #f87171; }
     .weekly-day.sat { color: #60a5fa; }
     .weekly-icon {
-      text-align: center;
-      font-size: 1.05rem;
-      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 20px;
     }
     .weekly-pop {
       color: var(--accent);
@@ -1096,15 +1107,93 @@
       return "曇り";
     }
 
-    function wmoToIcon(code, isNight = false) {
+    function wmoToIconType(code, isNight = false) {
       const c = Number(code);
-      if (c === 0 || c === 1) return isNight ? "🌙" : "☀️";
-      if (c === 2) return isNight ? "☁️" : "⛅";
-      if (c === 3 || c === 45 || c === 48) return "☁️";
-      if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) return "🌧️";
-      if ((c >= 71 && c <= 77) || c === 85 || c === 86) return "❄️";
-      if (c >= 95) return "⛈️";
-      return "☁️";
+      if (c === 0 || c === 1) return isNight ? "moon" : "sun";
+      if (c === 2) return isNight ? "cloud-moon" : "partly-cloudy";
+      if (c === 3 || c === 45 || c === 48) return "cloud";
+      if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) return "rain";
+      if ((c >= 71 && c <= 77) || c === 85 || c === 86) return "snow";
+      if (c >= 95) return "thunder";
+      return "cloud";
+    }
+
+    function renderWeatherSvg(iconType, size = 22) {
+      const strokeW = size >= 26 ? 1.85 : 1.75;
+      const sunFill = "rgba(251, 191, 36, 0.24)";
+      const sunStroke = "#fbbf24";
+      const cloudFill = "var(--panel-hover)";
+      const cloudStroke = "var(--fg)";
+      const rainStroke = "var(--accent)";
+
+      let inner = "";
+      switch (iconType) {
+        case "sun":
+          inner = `
+            <circle cx="12" cy="12" r="4.6" fill="${sunFill}" stroke="${sunStroke}" stroke-width="${strokeW}" />
+            <g stroke="${sunStroke}" stroke-width="${strokeW}" stroke-linecap="round">
+              <line x1="12" y1="2.5" x2="12" y2="5" />
+              <line x1="12" y1="19" x2="12" y2="21.5" />
+              <line x1="2.5" y1="12" x2="5" y2="12" />
+              <line x1="19" y1="12" x2="21.5" y2="12" />
+              <line x1="5.3" y1="5.3" x2="7.1" y2="7.1" />
+              <line x1="16.9" y1="16.9" x2="18.7" y2="18.7" />
+              <line x1="18.7" y1="5.3" x2="16.9" y2="7.1" />
+              <line x1="7.1" y1="16.9" x2="5.3" y2="18.7" />
+            </g>
+          `;
+          break;
+        case "moon":
+          inner = `
+            <path d="M18.5 15.2A7 7 0 0 1 8.8 5.5a7.2 7.2 0 1 0 9.7 9.7Z" fill="rgba(147, 197, 253, 0.18)" stroke="var(--accent)" stroke-width="${strokeW}" stroke-linejoin="round" />
+          `;
+          break;
+        case "partly-cloudy":
+          inner = `
+            <circle cx="15.5" cy="7.5" r="3.4" fill="${sunFill}" stroke="${sunStroke}" stroke-width="${strokeW}" />
+            <path d="M15.5 2.5v1.3M19.8 4.2l-.9.9M20.7 8.5h-1.3" stroke="${sunStroke}" stroke-width="${strokeW}" stroke-linecap="round" />
+            <path d="M7.5 18.5h9.2a3.8 3.8 0 0 0 .4-7.58A5.2 5.2 0 0 0 7.1 9.6 3.5 3.5 0 0 0 7.5 18.5Z" fill="${cloudFill}" stroke="${cloudStroke}" stroke-width="${strokeW}" stroke-linejoin="round" />
+          `;
+          break;
+        case "cloud-moon":
+          inner = `
+            <path d="M16.8 4.2A4 4 0 0 1 13 9.2a4.2 4.2 0 1 0 3.8-5Z" fill="rgba(147, 197, 253, 0.18)" stroke="var(--accent)" stroke-width="${strokeW}" stroke-linejoin="round" />
+            <path d="M7.5 18.5h9.2a3.8 3.8 0 0 0 .4-7.58A5.2 5.2 0 0 0 7.1 9.6 3.5 3.5 0 0 0 7.5 18.5Z" fill="${cloudFill}" stroke="${cloudStroke}" stroke-width="${strokeW}" stroke-linejoin="round" />
+          `;
+          break;
+        case "rain":
+          inner = `
+            <path d="M6.8 14.5h9.8a3.6 3.6 0 0 0 .4-7.18A5 5 0 0 0 7.2 6a3.4 3.4 0 0 0-.4 8.5Z" fill="${cloudFill}" stroke="${cloudStroke}" stroke-width="${strokeW}" stroke-linejoin="round" />
+            <g stroke="${rainStroke}" stroke-width="${strokeW}" stroke-linecap="round">
+              <line x1="8.5" y1="17.2" x2="7.5" y2="20.2" />
+              <line x1="12.2" y1="17.2" x2="11.2" y2="20.2" />
+              <line x1="15.9" y1="17.2" x2="14.9" y2="20.2" />
+            </g>
+          `;
+          break;
+        case "snow":
+          inner = `
+            <path d="M6.8 14.5h9.8a3.6 3.6 0 0 0 .4-7.18A5 5 0 0 0 7.2 6a3.4 3.4 0 0 0-.4 8.5Z" fill="${cloudFill}" stroke="${cloudStroke}" stroke-width="${strokeW}" stroke-linejoin="round" />
+            <g fill="var(--fg)">
+              <circle cx="8.5" cy="18" r="1.25" />
+              <circle cx="12.2" cy="19.5" r="1.25" />
+              <circle cx="15.8" cy="18" r="1.25" />
+            </g>
+          `;
+          break;
+        case "thunder":
+          inner = `
+            <path d="M6.8 14h9.8a3.6 3.6 0 0 0 .4-7.18A5 5 0 0 0 7.2 5.5 3.4 3.4 0 0 0 6.8 14Z" fill="${cloudFill}" stroke="${cloudStroke}" stroke-width="${strokeW}" stroke-linejoin="round" />
+            <polyline points="12.8,14.5 10.4,18 13,18 11.2,21.2" fill="none" stroke="${sunStroke}" stroke-width="${strokeW}" stroke-linecap="round" stroke-linejoin="round" />
+          `;
+          break;
+        default:
+          inner = `
+            <path d="M6.5 18h11a4 4 0 0 0 .4-7.98A5.5 5.5 0 0 0 7.1 8.5 3.8 3.8 0 0 0 6.5 18Z" fill="${cloudFill}" stroke="${cloudStroke}" stroke-width="${strokeW}" stroke-linejoin="round" />
+          `;
+      }
+
+      return `<svg class="weather-icon-svg" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true">${inner}</svg>`;
     }
 
     function buildDayProgressionText(hourlyTimes, hourlyCodes, targetDateKey, fallbackCode) {
@@ -1223,7 +1312,7 @@
     async function fetchWeatherByZip(rawZip) {
       const cleaned = String(rawZip || "").replace(/[^0-9]/g, "");
       if (cleaned.length !== 7) {
-        weatherMainIconEl.textContent = "";
+        weatherMainIconEl.innerHTML = "";
         weatherSummaryEl.textContent = "7桁の郵便番号を入力してください";
         weatherTempEl.textContent = "";
         weatherMetaEl.textContent = "例: 810-0001 または 8100001";
@@ -1296,7 +1385,7 @@
           const dk = dTimes[i];
           const item = {
             dateKey: dk,
-            icon: wmoToIcon(dCodes[i], false),
+            iconType: wmoToIconType(dCodes[i], false),
             summary: buildDayProgressionText(hTimes, hCodes, dk, dCodes[i]),
             maxTemp: dMax[i] != null ? Math.round(dMax[i]) : null,
             minTemp: dMin[i] != null ? Math.round(dMin[i]) : null,
@@ -1320,7 +1409,7 @@
           const isNight = hourNum < 6 || hourNum >= 18;
           next24.push({
             timeLabel: `${hourNum}時`,
-            icon: wmoToIcon(hCodes[i], isNight),
+            iconType: wmoToIconType(hCodes[i], isNight),
             pop: hPops[i] != null ? Math.round(hPops[i]) : 0,
             temp: hTemps[i] != null ? Math.round(hTemps[i]) : null
           });
@@ -1338,7 +1427,7 @@
       } catch (err) {
         console.error(err);
         if (Object.keys(weatherDataByDate).length === 0) {
-          weatherMainIconEl.textContent = "";
+          weatherMainIconEl.innerHTML = "";
           weatherSummaryEl.textContent = "天気の取得に失敗しました";
           weatherMetaEl.textContent = "通信環境や郵便番号をご確認ください";
           weatherExpandHintEl.textContent = "";
@@ -1353,7 +1442,7 @@
       const info = weatherDataByDate[selectedKey];
       if (!info) {
         if (savedZip) {
-          weatherMainIconEl.textContent = "";
+          weatherMainIconEl.innerHTML = "";
           weatherSummaryEl.textContent = "選択日の予報データなし";
           weatherTempEl.textContent = "";
           weatherMetaEl.textContent = weatherLocationLabel ? `${weatherLocationLabel}（予報は最大2週間先まで）` : "";
@@ -1362,7 +1451,7 @@
         return;
       }
 
-      weatherMainIconEl.textContent = info.icon;
+      weatherMainIconEl.innerHTML = renderWeatherSvg(info.iconType, 28);
       weatherSummaryEl.textContent = info.summary;
       const parts = [];
       if (info.maxTemp != null) parts.push(`<span class="temp-max">最高 ${info.maxTemp}℃</span>`);
@@ -1383,7 +1472,7 @@
         card.className = "hourly-item";
         card.innerHTML = `
           <span class="hourly-time">${h.timeLabel}</span>
-          <span class="hourly-icon">${h.icon}</span>
+          <span class="hourly-icon">${renderWeatherSvg(h.iconType, 20)}</span>
           <span class="hourly-pop">${h.pop}%</span>
           <span class="hourly-temp">${h.temp != null ? `${h.temp}°` : "-"}</span>
         `;
@@ -1411,7 +1500,7 @@
 
         row.innerHTML = `
           <span class="${dayClass}">${dayStr}</span>
-          <span class="weekly-icon">${w.icon}</span>
+          <span class="weekly-icon">${renderWeatherSvg(w.iconType, 20)}</span>
           <span class="weekly-pop">${popStr}</span>
           <span class="weekly-temps">${maxStr} / ${minStr}</span>
         `;
