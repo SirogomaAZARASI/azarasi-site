@@ -16,6 +16,12 @@
       --border: rgba(255, 255, 255, 0.14);
       --chip-bg: rgba(96, 165, 250, 0.22);
       --chip-border: rgba(96, 165, 250, 0.45);
+      --sunrise-color: #fbbf24;
+      --sunrise-bg: rgba(251, 191, 36, 0.11);
+      --sunrise-border: rgba(251, 191, 36, 0.34);
+      --sunset-color: #c084fc;
+      --sunset-bg: rgba(192, 132, 252, 0.11);
+      --sunset-border: rgba(192, 132, 252, 0.34);
       --opacity: 1;
     }
     * { box-sizing: border-box; }
@@ -180,13 +186,13 @@
     /* 天気カード */
     .weather-card {
       margin-top: 24px;
-      width: min(460px, 100%);
+      width: min(470px, 100%);
       background: var(--panel);
       border: 1px solid var(--border);
-      border-radius: 20px;
-      padding: 14px 16px;
+      border-radius: 22px;
+      padding: 15px 17px;
       text-align: left;
-      backdrop-filter: blur(8px);
+      backdrop-filter: blur(10px);
       cursor: pointer;
       transition: border-color 0.2s ease, background 0.2s ease;
     }
@@ -276,6 +282,7 @@
     .weather-expand-hint {
       font-size: 0.72rem;
       color: var(--accent);
+      font-weight: 500;
       flex-shrink: 0;
     }
 
@@ -283,47 +290,66 @@
     .weather-details {
       display: none;
       margin-top: 14px;
-      padding-top: 12px;
+      padding-top: 13px;
       border-top: 1px solid var(--border);
       flex-direction: column;
-      gap: 14px;
+      gap: 15px;
       cursor: default;
     }
     .weather-details.open {
       display: flex;
     }
     .forecast-section-title {
-      font-size: 0.76rem;
+      font-size: 0.75rem;
       font-weight: 600;
       color: var(--muted);
-      margin-bottom: 7px;
-      letter-spacing: 0.03em;
+      margin-bottom: 8px;
+      letter-spacing: 0.04em;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
     }
 
     /* 今後24時間横スクロール */
     .hourly-strip {
       display: flex;
-      gap: 7px;
+      gap: 8px;
       overflow-x: auto;
-      padding-bottom: 4px;
+      padding: 2px 2px 8px;
       scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
     }
+    .hourly-strip::-webkit-scrollbar {
+      height: 5px;
+    }
+    .hourly-strip::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 999px;
+    }
+
     .hourly-item {
-      flex: 0 0 58px;
+      flex: 0 0 60px;
       display: flex;
       flex-direction: column;
       align-items: center;
+      justify-content: space-between;
       gap: 4px;
-      padding: 7px 4px;
-      border-radius: 12px;
+      padding: 8px 4px;
+      border-radius: 14px;
       background: var(--panel);
       border: 1px solid var(--border);
       font-size: 0.74rem;
       font-variant-numeric: tabular-nums;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+    .hourly-item:hover {
+      border-color: rgba(255, 255, 255, 0.25);
+      transform: translateY(-1px);
     }
     .hourly-time {
       color: var(--muted);
       font-size: 0.7rem;
+      letter-spacing: -0.01em;
     }
     .hourly-icon {
       display: inline-flex;
@@ -338,25 +364,70 @@
     }
     .hourly-temp {
       font-weight: 600;
-      font-size: 0.8rem;
+      font-size: 0.82rem;
+    }
+
+    /* 日の出・日の入り専用タイル */
+    .hourly-astro-item {
+      flex: 0 0 68px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 8px 5px;
+      border-radius: 14px;
+      font-variant-numeric: tabular-nums;
+      transition: transform 0.15s ease;
+    }
+    .hourly-astro-item:hover {
+      transform: translateY(-1px);
+    }
+    .hourly-astro-item.sunrise {
+      background: var(--sunrise-bg);
+      border: 1px solid var(--sunrise-border);
+    }
+    .hourly-astro-item.sunset {
+      background: var(--sunset-bg);
+      border: 1px solid var(--sunset-border);
+    }
+    .astro-label {
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+    .sunrise .astro-label {
+      color: var(--sunrise-color);
+    }
+    .sunset .astro-label {
+      color: var(--sunset-color);
+    }
+    .astro-time {
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--fg);
     }
 
     /* 週間予報リスト */
     .weekly-list {
       display: flex;
       flex-direction: column;
-      gap: 5px;
+      gap: 6px;
     }
     .weekly-row {
       display: grid;
-      grid-template-columns: 1.2fr 0.6fr 0.8fr 1.4fr;
+      grid-template-columns: 1.25fr 0.6fr 0.8fr 1.35fr;
       align-items: center;
-      padding: 6px 10px;
-      border-radius: 10px;
+      padding: 7px 11px;
+      border-radius: 12px;
       background: var(--panel);
       border: 1px solid var(--border);
       font-size: 0.78rem;
       font-variant-numeric: tabular-nums;
+      transition: border-color 0.15s ease;
+    }
+    .weekly-row:hover {
+      border-color: rgba(255, 255, 255, 0.24);
     }
     .weekly-day {
       font-weight: 500;
@@ -373,10 +444,11 @@
       color: var(--accent);
       font-size: 0.74rem;
       text-align: center;
+      font-weight: 500;
     }
     .weekly-temps {
       text-align: right;
-      font-size: 0.76rem;
+      font-size: 0.77rem;
     }
 
     /* カレンダー＆予定エリア */
@@ -750,7 +822,7 @@
 
         <div id="weather-details" class="weather-details">
           <div>
-            <div class="forecast-section-title">今後24時間の予報</div>
+            <div class="forecast-section-title">今後24時間の予報（日の出・日の入り含む）</div>
             <div id="hourly-strip" class="hourly-strip"></div>
           </div>
           <div>
@@ -931,7 +1003,7 @@
     zipInputEl.value = savedZip;
 
     let weatherDataByDate = {};
-    let hourlyForecastList = [];
+    let hourlyTimelineList = [];
     let weeklyForecastList = [];
     let weatherLocationLabel = "";
     let weatherDetailsOpen = false;
@@ -953,6 +1025,11 @@
     function parseDateKey(key) {
       const [y, m, d] = key.split("-").map(Number);
       return new Date(y, m - 1, d);
+    }
+
+    function parseIsoMinuteKey(isoStr) {
+      // "2026-12-01T06:58" -> "2026-12-01T06:58"
+      return String(isoStr || "").slice(0, 16);
     }
 
     function loadItem(key) {
@@ -1140,6 +1217,30 @@
               <line x1="16.9" y1="16.9" x2="18.7" y2="18.7" />
               <line x1="18.7" y1="5.3" x2="16.9" y2="7.1" />
               <line x1="7.1" y1="16.9" x2="5.3" y2="18.7" />
+            </g>
+          `;
+          break;
+        case "sunrise":
+          inner = `
+            <path d="M5 16a7 7 0 0 1 14 0" fill="${sunFill}" stroke="${sunStroke}" stroke-width="${strokeW}" stroke-linecap="round" />
+            <line x1="3" y1="16" x2="21" y2="16" stroke="${sunStroke}" stroke-width="${strokeW}" stroke-linecap="round" />
+            <g stroke="${sunStroke}" stroke-width="${strokeW}" stroke-linecap="round">
+              <line x1="12" y1="3" x2="12" y2="5.5" />
+              <line x1="5.6" y1="6.8" x2="7.4" y2="8.6" />
+              <line x1="18.4" y1="6.8" x2="16.6" y2="8.6" />
+              <polyline points="9.5,20.5 12,18 14.5,20.5" fill="none" />
+            </g>
+          `;
+          break;
+        case "sunset":
+          inner = `
+            <path d="M5 15a7 7 0 0 1 14 0" fill="rgba(192, 132, 252, 0.22)" stroke="var(--sunset-color)" stroke-width="${strokeW}" stroke-linecap="round" />
+            <line x1="3" y1="15" x2="21" y2="15" stroke="var(--sunset-color)" stroke-width="${strokeW}" stroke-linecap="round" />
+            <g stroke="var(--sunset-color)" stroke-width="${strokeW}" stroke-linecap="round">
+              <line x1="12" y1="2.5" x2="12" y2="5" />
+              <line x1="5.6" y1="6.3" x2="7.4" y2="8.1" />
+              <line x1="18.4" y1="6.3" x2="16.6" y2="8.1" />
+              <polyline points="9.5,18.2 12,20.7 14.5,18.2" fill="none" />
             </g>
           `;
           break;
@@ -1359,7 +1460,7 @@
 
         const forecastUrl =
           `https://api.open-meteo.com/v1/forecast?latitude=${loc.latitude}&longitude=${loc.longitude}` +
-          `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max` +
+          `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset` +
           `&hourly=weather_code,temperature_2m,precipitation_probability&timezone=Asia%2FTokyo&forecast_days=14`;
 
         const wRes = await fetch(forecastUrl);
@@ -1374,12 +1475,15 @@
         const dMax = wJson.daily.temperature_2m_max || [];
         const dMin = wJson.daily.temperature_2m_min || [];
         const dPop = wJson.daily.precipitation_probability_max || [];
+        const dSunrise = wJson.daily.sunrise || [];
+        const dSunset = wJson.daily.sunset || [];
 
         const hTimes = (wJson.hourly && wJson.hourly.time) || [];
         const hCodes = (wJson.hourly && wJson.hourly.weather_code) || [];
         const hTemps = (wJson.hourly && wJson.hourly.temperature_2m) || [];
         const hPops = (wJson.hourly && wJson.hourly.precipitation_probability) || [];
 
+        const astroEvents = [];
         const weekly = [];
         for (let i = 0; i < dTimes.length; i++) {
           const dk = dTimes[i];
@@ -1389,25 +1493,51 @@
             summary: buildDayProgressionText(hTimes, hCodes, dk, dCodes[i]),
             maxTemp: dMax[i] != null ? Math.round(dMax[i]) : null,
             minTemp: dMin[i] != null ? Math.round(dMin[i]) : null,
-            popMax: dPop[i] != null ? Math.round(dPop[i]) : null
+            popMax: dPop[i] != null ? Math.round(dPop[i]) : null,
+            sunrise: dSunrise[i] || "",
+            sunset: dSunset[i] || ""
           };
           map[dk] = item;
           if (i < 7) {
             weekly.push(item);
           }
+
+          if (dSunrise[i]) {
+            astroEvents.push({
+              type: "sunrise",
+              label: "日の出",
+              isoKey: parseIsoMinuteKey(dSunrise[i]),
+              timeText: String(dSunrise[i]).slice(11, 16)
+            });
+          }
+          if (dSunset[i]) {
+            astroEvents.push({
+              type: "sunset",
+              label: "日の入り",
+              isoKey: parseIsoMinuteKey(dSunset[i]),
+              timeText: String(dSunset[i]).slice(11, 16)
+            });
+          }
         }
 
         const now = new Date();
-        const currentHourPrefix = `${formatKey(now)}T${pad(now.getHours())}:00`;
-        let startIdx = hTimes.findIndex((t) => String(t) >= currentHourPrefix);
+        const currentHourKey = `${formatKey(now)}T${pad(now.getHours())}:00`;
+        const currentExactKey = `${formatKey(now)}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+        let startIdx = hTimes.findIndex((t) => String(t) >= currentHourKey);
         if (startIdx < 0) startIdx = 0;
 
-        const next24 = [];
-        for (let i = startIdx; i < Math.min(startIdx + 24, hTimes.length); i++) {
+        const endIdx = Math.min(startIdx + 24, hTimes.length);
+        const windowStartIso = startIdx < hTimes.length ? parseIsoMinuteKey(hTimes[startIdx]) : currentHourKey;
+        const windowEndIso = endIdx > startIdx ? parseIsoMinuteKey(hTimes[endIdx - 1]) : currentHourKey;
+
+        const timeline = [];
+        for (let i = startIdx; i < endIdx; i++) {
           const rawT = String(hTimes[i] || "");
           const hourNum = Number(rawT.slice(11, 13));
           const isNight = hourNum < 6 || hourNum >= 18;
-          next24.push({
+          timeline.push({
+            kind: "hour",
+            isoKey: parseIsoMinuteKey(rawT),
             timeLabel: `${hourNum}時`,
             iconType: wmoToIconType(hCodes[i], isNight),
             pop: hPops[i] != null ? Math.round(hPops[i]) : 0,
@@ -1415,9 +1545,26 @@
           });
         }
 
+        for (const astro of astroEvents) {
+          if (astro.isoKey >= currentExactKey && astro.isoKey >= windowStartIso && astro.isoKey <= windowEndIso) {
+            timeline.push({
+              kind: "astro",
+              type: astro.type,
+              label: astro.label,
+              isoKey: astro.isoKey,
+              timeText: astro.timeText
+            });
+          }
+        }
+
+        timeline.sort((a, b) => {
+          if (a.isoKey !== b.isoKey) return a.isoKey.localeCompare(b.isoKey);
+          return a.kind === "hour" ? -1 : 1;
+        });
+
         weatherDataByDate = map;
         weeklyForecastList = weekly;
-        hourlyForecastList = next24;
+        hourlyTimelineList = timeline;
         savedZip = cleaned;
         zipInputEl.value = cleaned;
         saveItem(ZIP_CODE_KEY, cleaned);
@@ -1446,7 +1593,7 @@
           weatherSummaryEl.textContent = "選択日の予報データなし";
           weatherTempEl.textContent = "";
           weatherMetaEl.textContent = weatherLocationLabel ? `${weatherLocationLabel}（予報は最大2週間先まで）` : "";
-          weatherExpandHintEl.textContent = hourlyForecastList.length > 0 ? (weatherDetailsOpen ? "▲ 閉じる" : "▼ 24h・週間") : "";
+          weatherExpandHintEl.textContent = hourlyTimelineList.length > 0 ? (weatherDetailsOpen ? "▲ 閉じる" : "▼ 24h・週間") : "";
         }
         return;
       }
@@ -1467,14 +1614,26 @@
 
     function renderWeatherDetails() {
       hourlyStripEl.innerHTML = "";
-      for (const h of hourlyForecastList) {
+      for (const entry of hourlyTimelineList) {
+        if (entry.kind === "astro") {
+          const tile = document.createElement("div");
+          tile.className = `hourly-astro-item ${entry.type}`;
+          tile.innerHTML = `
+            <span class="astro-label">${entry.label}</span>
+            <span class="hourly-icon">${renderWeatherSvg(entry.type, 21)}</span>
+            <span class="astro-time">${entry.timeText}</span>
+          `;
+          hourlyStripEl.appendChild(tile);
+          continue;
+        }
+
         const card = document.createElement("div");
         card.className = "hourly-item";
         card.innerHTML = `
-          <span class="hourly-time">${h.timeLabel}</span>
-          <span class="hourly-icon">${renderWeatherSvg(h.iconType, 20)}</span>
-          <span class="hourly-pop">${h.pop}%</span>
-          <span class="hourly-temp">${h.temp != null ? `${h.temp}°` : "-"}</span>
+          <span class="hourly-time">${entry.timeLabel}</span>
+          <span class="hourly-icon">${renderWeatherSvg(entry.iconType, 20)}</span>
+          <span class="hourly-pop">${entry.pop}%</span>
+          <span class="hourly-temp">${entry.temp != null ? `${entry.temp}°` : "-"}</span>
         `;
         hourlyStripEl.appendChild(card);
       }
@@ -1525,7 +1684,7 @@
         zipInputEl.focus();
       } else {
         weatherTapTimer = setTimeout(() => {
-          if (weatherTapCount === 1 && hourlyForecastList.length > 0) {
+          if (weatherTapCount === 1 && hourlyTimelineList.length > 0) {
             weatherDetailsOpen = !weatherDetailsOpen;
             weatherDetailsEl.classList.toggle("open", weatherDetailsOpen);
             weatherExpandHintEl.textContent = weatherDetailsOpen ? "▲ 閉じる" : "▼ 24h・週間";
